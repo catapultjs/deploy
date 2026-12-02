@@ -117,3 +117,17 @@
   color: var(--vp-c-text-3);
   font-size: 0.92rem;
 }
+
+/* "experimental" flag next to sidebar items */
+.sidebar-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: middle;
+  color: var(--vp-c-warning-1);
+  background-color: var(--vp-c-warning-soft);
+}

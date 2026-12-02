@@ -127,9 +127,18 @@ export default defineConfig({
                 { text: 'astro', link: '/guide/recipes/astro' },
                 { text: 'astro_static', link: '/guide/recipes/astro_static' },
                 { text: 'caddy', link: '/guide/recipes/caddy' },
-                { text: 'compose', link: '/guide/recipes/compose' },
-                { text: 'container', link: '/guide/recipes/container' },
-                { text: 'quadlet', link: '/guide/recipes/quadlet' },
+                {
+                  text: 'compose <span class="sidebar-badge">experimental</span>',
+                  link: '/guide/recipes/compose',
+                },
+                {
+                  text: 'container <span class="sidebar-badge">experimental</span>',
+                  link: '/guide/recipes/container',
+                },
+                {
+                  text: 'quadlet <span class="sidebar-badge">experimental</span>',
+                  link: '/guide/recipes/quadlet',
+                },
                 { text: 'git', link: '/guide/recipes/git' },
                 { text: 'rsync', link: '/guide/recipes/rsync' },
                 { text: 'adonisjs', link: '/guide/recipes/adonisjs' },

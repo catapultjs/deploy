@@ -4,6 +4,10 @@ description: Run your application as systemd services with Podman Quadlet, from 
 
 # `recipes/quadlet`
 
+::: warning Experimental
+This recipe is experimental: its options, defaults and behavior may change in a minor release. Report issues and feedback on [GitHub](https://github.com/catapultjs/deploy/issues).
+:::
+
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/quadlet.ts)
 
 ```typescript

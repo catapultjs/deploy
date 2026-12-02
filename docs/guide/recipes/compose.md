@@ -4,6 +4,10 @@ description: Deploy a Compose stack with Docker or Podman, build locally, transf
 
 # `recipes/compose`
 
+::: warning Experimental
+This recipe is experimental: its options, defaults and behavior may change in a minor release. Report issues and feedback on [GitHub](https://github.com/catapultjs/deploy/issues).
+:::
+
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/compose.ts)
 
 ```typescript

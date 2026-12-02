@@ -701,6 +701,8 @@ before('deploy:publish', 'redis:db:flush')
 
 ## `recipes/compose`
 
+Experimental: options and behavior may change in a minor release.
+
 ```typescript
 import '@catapultjs/deploy/recipes/compose'
 ```
@@ -737,6 +739,8 @@ Manual tasks: `compose:stop`, `compose:restart`, `compose:down` (keeps volumes),
 
 ## `recipes/container`
 
+Experimental: options and behavior may change in a minor release.
+
 ```typescript
 import '@catapultjs/deploy/recipes/container'
 ```
@@ -756,6 +760,8 @@ Runs containers from one image with Docker or Podman, without Compose. Owns its 
 Manual tasks: `container:start`, `container:stop`, `container:restart`, `container:remove` (keeps volumes and network), `container:logs`, `container:status`. Podman reboots need `podman-restart.service` enabled (checked, warning only); rootless needs linger.
 
 ## `recipes/quadlet`
+
+Experimental: options and behavior may change in a minor release.
 
 ```typescript
 import '@catapultjs/deploy/recipes/quadlet'

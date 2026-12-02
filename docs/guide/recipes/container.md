@@ -4,6 +4,10 @@ description: Run containers from a locally built image with Docker or Podman, wi
 
 # `recipes/container`
 
+::: warning Experimental
+This recipe is experimental: its options, defaults and behavior may change in a minor release. Report issues and feedback on [GitHub](https://github.com/catapultjs/deploy/issues).
+:::
+
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/container.ts)
 
 ```typescript
