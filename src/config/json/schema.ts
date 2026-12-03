@@ -322,9 +322,7 @@ export const deployJsonSchema: AnySchemaObject = {
         container_wait_timeout: { type: 'number', exclusiveMinimum: 0 },
         directus_path: stringValue,
         directus_snapshot_path: nonEmptyString,
-        laravel_assets: { type: 'boolean' },
         laravel_go_cgo: { type: 'boolean' },
-        laravel_migrate: { oneOf: [{ type: 'boolean' }, nonEmptyString] },
         laravel_rust_bin: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$' },
         build: exactObject(
           {

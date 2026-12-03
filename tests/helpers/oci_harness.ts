@@ -600,6 +600,7 @@ export interface Scenario {
   /** Images already in the fake container registry, by repository@digest. */
   registryImages?: Record<string, string>
   tasks?: string[]
+  remove?: string[]
   rollback?: { host: string; target: string }
   env?: Record<string, string>
   compose?: Record<string, unknown>
@@ -773,6 +774,7 @@ async function runOci(options: Scenario) {
         options.tasks ??
         (options.deploy ? [] : ['oci:check', 'oci:build', 'deploy:release', 'oci:transfer']),
       rollback: options.rollback,
+      remove: options.remove,
     }
     const result = await execa(process.execPath, [FIXTURE, JSON.stringify(input)], {
       cwd: projectDir,

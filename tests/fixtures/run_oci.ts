@@ -19,6 +19,7 @@ interface Input {
   nextRelease?: string
   hosts: { name: string; ssh: string; deployPath: string }[]
   tasks?: string[]
+  remove?: string[]
   rollback?: { host: string; target: string }
   verbose?: 0 | 1 | 2 | 3
 }
@@ -64,6 +65,7 @@ for (const release of [input.release, input.nextRelease]) {
 Context.set(ctx as never)
 
 if (input.deploy) {
+  for (const name of input.remove ?? []) remove(name)
   // As defineConfig does without healthcheck URL. deploy:cleanup relies on GNU find
   // and is covered by the rollback tests.
   for (const name of ['deploy:healthcheck', 'deploy:cleanup']) {

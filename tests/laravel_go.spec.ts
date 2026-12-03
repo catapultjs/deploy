@@ -12,7 +12,7 @@ const PROJECT = {
   'package.json': '{"scripts":{"build":"vp build"}}',
   'package-lock.json': '{}',
 }
-const STORE = { laravel_migrate: false }
+const WITHOUT_MIGRATIONS = { remove: ['laravel:migrate'] }
 
 /** Shared .env of every host. */
 const sharedEnv =
@@ -35,7 +35,8 @@ test.group('laravel_go — builds', () => {
         deploy: true,
         files: PROJECT,
         setup: sharedEnv(),
-        store: { laravel_migrate: false, build: { location: 'container', image: 'builder/go' } },
+        ...WITHOUT_MIGRATIONS,
+        store: { build: { location: 'container', image: 'builder/go' } },
         env: { CONTAINER_BUILD_RECIPE: 'laravel_go' },
       },
       async (run) => {
@@ -55,7 +56,8 @@ test.group('laravel_go — builds', () => {
         deploy: true,
         files: PROJECT,
         setup: sharedEnv(),
-        store: { ...STORE, build: { location: 'container', image: 'builder/golang' } },
+        ...WITHOUT_MIGRATIONS,
+        store: { build: { location: 'container', image: 'builder/golang' } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -92,13 +94,16 @@ test.group('laravel_go — builds', () => {
       {
         recipe: 'laravel_go',
         deploy: true,
-        files: PROJECT,
+        files: { ...PROJECT, 'public/robots.txt': 'User-agent: *\n' },
         setup: sharedEnv(),
         remotes: [{ name: 'web', arch: 'aarch64' }],
-        store: { ...STORE, build: { location: 'local', env: { GOFLAGS: '-trimpath' } } },
+        remove: ['laravel:assets', 'laravel:migrate'],
+        store: { build: { location: 'local', env: { GOFLAGS: '-trimpath' } } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
+        assert.lengthOf(tool(run, 'npm'), 0)
+        assert.lengthOf(tool(run, 'app'), 0)
         const [build] = tool(run, 'go').filter((call) => call.args[0] === 'build')
         assert.equal(build.side, 'local')
         assert.deepInclude(build.env, {
@@ -121,7 +126,7 @@ test.group('laravel_go — builds', () => {
         files: PROJECT,
         setup: sharedEnv(),
         remotes: [{ name: 'web1' }, { name: 'web2' }],
-        store: { ...STORE, build: { location: 'remote' }, laravel_migrate: 'web1' },
+        store: { build: { location: 'remote' } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -142,9 +147,11 @@ test.group('laravel_go — builds', () => {
             )
           )
         }
-        // laravel_migrate names the only host running migrations.
         const migrations = tool(run, 'app').map((call) => `${call.side} ${call.args.join(' ')}`)
-        assert.deepEqual(migrations, ['remote-deploy@web1 migrate --force'])
+        assert.deepEqual(migrations, [
+          'remote-deploy@web1 migrate --force',
+          'remote-deploy@web2 migrate --force',
+        ])
         assert.equal(tool(run, 'app')[0].cwd, run.env.releasePath('web1', R1))
       }
     )
@@ -157,7 +164,8 @@ test.group('laravel_go — builds', () => {
         deploy: true,
         files: { ...PROJECT, 'bootstrap/ssr/app.js': 'export {}\n' },
         setup: sharedEnv(),
-        store: { ...STORE, build: { location: 'local' } },
+        ...WITHOUT_MIGRATIONS,
+        store: { build: { location: 'local' } },
       },
       (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -177,12 +185,13 @@ test.group('laravel_go — builds', () => {
 test.group('laravel_go — checks', () => {
   test('checks the environment file', async ({ assert }) => {
     const cases: [Parameters<typeof scenario>[0], string][] = [
-      [{ store: STORE }, '.env not found'],
-      [{ store: STORE, setup: sharedEnv('APP_ENV=production\n') }, 'APP_KEY is not set'],
-      [{ store: { ...STORE, laravel_migrate: 3 }, setup: sharedEnv() }, 'laravel_migrate must be'],
+      [{}, '.env not found'],
+      [{ setup: sharedEnv('APP_ENV=production\n') }, 'APP_KEY is not set'],
+      [{ store: { laravel_migrate: false }, setup: sharedEnv() }, 'laravel_migrate was removed'],
       [
         {
-          store: { ...STORE, build: { location: 'local' } },
+          ...WITHOUT_MIGRATIONS,
+          store: { build: { location: 'local' } },
           setup: sharedEnv(),
           env: { FAKE_NPM_FAIL: '1' },
         },
@@ -202,7 +211,6 @@ test.group('laravel_go — checks', () => {
       {
         recipe: 'laravel_go',
         tasks: ['laravel:check'],
-        store: STORE,
         setup: sharedEnv('APP_ENV=local\nAPP_KEY=base64:c2VjcmV0\n'),
       },
       (run) => {

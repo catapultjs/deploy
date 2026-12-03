@@ -104,7 +104,7 @@ Add `/.catapult` to your `.gitignore`: local and container builds write the bina
 
 **Pipeline**
 
-`deploy:lock` → `native:check` → `laravel:check` → `deploy:release` → `laravel:code` → `deploy:shared` → `laravel:assets` → `native:build` → `native:upload` → `laravel:migrate` → `deploy:publish` → `deploy:log_revision` → `deploy:healthcheck` → `deploy:cleanup` → `deploy:unlock`
+`deploy:lock` → `native:check` → `laravel:check` → `deploy:release` → `laravel:code` → `deploy:shared` → `laravel:assets` → `deploy:prepare_build` → `native:build` → `native:upload` → `laravel:migrate` → `deploy:publish` → `deploy:log_revision` → `deploy:healthcheck` → `deploy:cleanup` → `deploy:unlock`
 
 **Tasks**
 
@@ -140,7 +140,13 @@ Before delivery, Catapult checks that the built file is a Linux binary of the se
 
 Assets are built with the configured package manager. With `local` and `container`, they are built once on this machine and delivered with `public/`: Vite output is the same for every platform. With `remote`, they are built in the release: the lockfile must install on the server platform, as `npm ci` refuses a `package-lock.json` missing the optional dependencies of Linux when it was generated on macOS.
 
-Set `laravel_assets: false` for an application without frontend.
+Remove `laravel:assets` from the pipeline for an application without a frontend. Remove `laravel:migrate` when migrations are managed separately. For example, to skip both in JSON:
+
+```json
+{ "remove": ["laravel:assets", "laravel:migrate"] }
+```
+
+In TypeScript, import `remove` from `@catapultjs/deploy` and call `remove('laravel:assets')` or `remove('laravel:migrate')` after loading the recipe. A migration restricted to one host needs a custom task that checks the task context's `host.name`.
 
 ## Processes
 
@@ -156,12 +162,10 @@ With Inertia SSR, make the `build` script of `package.json` also build the SSR b
 
 ## Configuration
 
-| Key               | Type                                  | Default  | Description                                                       |
-| ----------------- | ------------------------------------- | -------- | ----------------------------------------------------------------- |
-| `build`           | `{ location, image?, engine?, env? }` | `remote` | Where and how the binary is built                                 |
-| `laravel_migrate` | `boolean \| string`                   | `true`   | `false` skips migrations, a host name runs them on that host only |
-| `laravel_assets`  | `boolean`                             | `true`   | Builds the frontend assets                                        |
-| `laravel_go_cgo`  | `boolean`                             | `false`  | Enables cgo for local builds                                      |
+| Key              | Type                                  | Default  | Description                       |
+| ---------------- | ------------------------------------- | -------- | --------------------------------- |
+| `build`          | `{ location, image?, engine?, env? }` | `remote` | Where and how the binary is built |
+| `laravel_go_cgo` | `boolean`                             | `false`  | Enables cgo for local builds      |
 
 `build.image` replaces the builder image of `container`, `build.engine` forces `docker` or `podman`.
 

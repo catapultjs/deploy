@@ -32,6 +32,7 @@ description: Catapult changelog — release history and notable changes.
 - Fixed Next.js and AdonisJS build caches to rebuild for each deployment and keep artifacts for different Node.js images separate. Node.js version checks now use standard semver range handling
 - Fixed rejected pipeline task placements so they leave the existing task order intact
 - Improved rollback errors to report when `current` already points to the restored release but a restart, rollback hook or healthcheck failed
+- Removed the Laravel Go and Laravel Rust store options `laravel_assets` and `laravel_migrate`. Remove `laravel:assets` or `laravel:migrate` from the pipeline to skip those steps. Use a custom task for migrations on a single host
 
 > Released at 2026-12-04
 

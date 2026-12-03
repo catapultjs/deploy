@@ -77,12 +77,10 @@ set('build', { location: 'remote', env: { CARGO_BUILD_JOBS: '1' } })
 
 ## Configuration
 
-| Key                | Type                                  | Default      | Description                                                       |
-| ------------------ | ------------------------------------- | ------------ | ----------------------------------------------------------------- |
-| `build`            | `{ location, image?, engine?, env? }` | `remote`     | Where and how the binary is built                                 |
-| `laravel_rust_bin` | `string`                              | `Cargo.toml` | Name of the binary to build and run                               |
-| `laravel_migrate`  | `boolean \| string`                   | `true`       | `false` skips migrations, a host name runs them on that host only |
-| `laravel_assets`   | `boolean`                             | `true`       | Builds the frontend assets                                        |
+| Key                | Type                                  | Default      | Description                         |
+| ------------------ | ------------------------------------- | ------------ | ----------------------------------- |
+| `build`            | `{ location, image?, engine?, env? }` | `remote`     | Where and how the binary is built   |
+| `laravel_rust_bin` | `string`                              | `Cargo.toml` | Name of the binary to build and run |
 
 All keys are available in [JSON configurations](/guide/json-configuration) with `"recipes": ["laravel_rust", "systemd"]`.
 

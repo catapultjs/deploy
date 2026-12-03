@@ -31,7 +31,8 @@ test.group('laravel_rust', () => {
         deploy: true,
         files: PROJECT,
         setup: sharedEnv,
-        store: { laravel_migrate: false, build: { location: 'container', image: 'builder/rust' } },
+        remove: ['laravel:migrate'],
+        store: { build: { location: 'container', image: 'builder/rust' } },
         env: { CONTAINER_BUILD_RECIPE: 'laravel_rust' },
       },
       async (run) => {
@@ -56,8 +57,8 @@ test.group('laravel_rust', () => {
         deploy: true,
         files: PROJECT,
         setup: sharedEnv,
+        remove: ['laravel:migrate'],
         store: {
-          laravel_migrate: false,
           build: { location: 'container', image: 'builder/rust' },
         },
       },

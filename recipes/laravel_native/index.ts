@@ -7,7 +7,7 @@ import type {} from '../../src/types.ts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { execa } from 'execa'
-import { type TaskContext, task, desc, get, set, initPipeline } from '../../index.ts'
+import { type TaskContext, task, desc, has, set, initPipeline } from '../../index.ts'
 import { Verbose } from '../../src/enums.ts'
 import { q, ssh } from '../../src/utils.ts'
 import { runTask } from '../../src/task.ts'
@@ -39,19 +39,17 @@ function verbosity(config: TaskContext['config']): number {
   return config.verbose ?? Verbose.SILENT
 }
 
-/** `true` (default), `false`, or the name of the only host running migrations. */
-function migrateSetting(): boolean | string {
-  const value = get<boolean | string>('laravel_migrate', true)
-  if (typeof value !== 'boolean' && (typeof value !== 'string' || !value)) {
-    throw new Error('laravel_migrate must be true, false or a host name')
+function rejectRemovedOptions(): void {
+  if (has('laravel_assets')) {
+    throw new Error(
+      'laravel_assets was removed. Remove laravel:assets from the pipeline to skip frontend builds.'
+    )
   }
-  return value
-}
-
-function assetsEnabled(): boolean {
-  const value = get<boolean>('laravel_assets', true)
-  if (typeof value !== 'boolean') throw new Error('laravel_assets must be a boolean')
-  return value
+  if (has('laravel_migrate')) {
+    throw new Error(
+      'laravel_migrate was removed. Remove laravel:migrate from the pipeline to skip migrations, or use a custom task to target a specific host.'
+    )
+  }
 }
 
 /** Install and build commands of the configured package manager, run as is locally. */
@@ -70,8 +68,7 @@ let localAssets: Promise<void> | null = null
 
 desc('Checks the shared environment file of the server')
 task('laravel:check', async ({ host, logger, paths }: TaskContext) => {
-  migrateSetting()
-  assetsEnabled()
+  rejectRemovedOptions()
   const env = `${paths.shared}/.env`
   const { stdout } = await ssh(
     host,
@@ -108,7 +105,7 @@ task('laravel:code', async (ctx: TaskContext) => {
 
 desc('Builds the frontend assets: locally, or in the release when building on the server')
 task('laravel:assets', async ({ host, config, logger, paths }: TaskContext) => {
-  if (!assetsEnabled()) return
+  rejectRemovedOptions()
   const commands = assetCommands(config)
   const verbose = verbosity(config)
   if (nativeBuild().location === 'remote') {
@@ -137,8 +134,7 @@ task('laravel:assets', async ({ host, config, logger, paths }: TaskContext) => {
 
 desc('Runs the database migrations of the release before publication')
 task('laravel:migrate', async ({ host, config, logger, paths }: TaskContext) => {
-  const setting = migrateSetting()
-  if (setting === false || (typeof setting === 'string' && setting !== host.name)) return
+  rejectRemovedOptions()
   const binary = toolchain().binary
   if (verbosity(config) >= Verbose.NORMAL) logger.step(host.name, `${binary} migrate --force`)
   const { stdout } = await ssh(
