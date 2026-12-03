@@ -1,0 +1,7 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Containerfile
+    ports:
+      - '127.0.0.1:8788:8080'
