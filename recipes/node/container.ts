@@ -34,7 +34,7 @@ interface NodeBuild {
   /** Recipe name, used for cache volumes and messages. */
   name: string
   /** Shell commands run in /work, a copy of the project. They copy their results to $CATAPULT_OUT. */
-  script: string
+  script: string[]
   /** Paths of the project left out of the copy, e.g. node_modules and build outputs. */
   exclude: string[]
 }
@@ -56,22 +56,23 @@ export async function nodeContainerBuild(build: NodeBuild): Promise<string> {
       .map((path) => `--exclude=${q(`./${path}`)}`)
       .join(' ')
     const command = [
-      'rm -rf /work && mkdir -p /work',
+      'rm -rf /work',
+      'mkdir -p /work',
       `tar -C /src ${excludes} -cf - . | tar -C /work -xf -`,
       'cd /work',
       // pnpm and yarn come with corepack.
       '(corepack enable >/dev/null 2>&1 || true)',
-      'rm -rf "$CATAPULT_OUT" && mkdir -p "$CATAPULT_OUT"',
-      build.script,
-    ].join(' && ')
+      'rm -rf "$CATAPULT_OUT"',
+      'mkdir -p "$CATAPULT_OUT"',
+      ...build.script,
+    ]
     pending = runInBuilder(
       { host: build.host, target, logger: build.logger, verbose: build.verbose },
       {
         image,
-        command,
+        commands: command,
         caches: { npm: '/root/.npm' },
         cacheName: build.name,
-        label: build.name,
       }
     )
     builds.set(key, pending)

@@ -165,7 +165,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
       'cd build',
       commands.installProd,
       'cp -a . "$CATAPULT_OUT/"',
-    ].join(' && '),
+    ],
   })
   return out
 }

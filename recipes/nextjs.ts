@@ -134,7 +134,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
       'cp -a .next "$CATAPULT_OUT/app/.next"',
       'if [ -d public ]; then cp -a public "$CATAPULT_OUT/app/"; fi',
       'if [ -f ecosystem.config.cjs ]; then cp ecosystem.config.cjs "$CATAPULT_OUT/app/"; fi',
-    ].join(' && '),
+    ],
   })
   return assemble(join(out, 'app'))
 }

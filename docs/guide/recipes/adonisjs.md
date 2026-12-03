@@ -65,6 +65,8 @@ With `local` and `container`, Catapult builds before the lock, copies `package.j
 
 **`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server, runs `node ace build`, then installs the production dependencies in `build/`: native modules match the server, which no longer runs the package manager. Your `node_modules` and `build/` are not touched. Set `build.image` or `build.engine` as for [`nextjs`](./nextjs#build-location).
 
+When the build machine and server use different CPU architectures, the container engine must support executing the server architecture. See [Building for another CPU architecture](./nextjs#building-for-another-cpu-architecture) for the Podman setup on Fedora and a test to run before deploying.
+
 `build.env` passes variables to the install and the build in every location, for example `NODE_OPTIONS`, as for [`nextjs`](./nextjs#build-location).
 
 AdonisJS 7 requires Node.js 24 or later on the server. With `remote`, `node ace` also runs TypeScript files with the type stripping of Node.js: install an official Node.js build, as Debian and Ubuntu packages are built without it (`node -p process.features.typescript` prints `false`).

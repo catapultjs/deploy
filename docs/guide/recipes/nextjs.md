@@ -106,6 +106,26 @@ Before building, in every location, Catapult checks the Node.js version of the s
 
 `recipes/nextjs_local` is deprecated: it is `recipes/nextjs` with `build: { location: 'local' }`.
 
+### Building for another CPU architecture
+
+`build.location: 'container'` passes the server platform to Docker or Podman. For example, `--platform linux/arm64` selects an ARM64 image. On an x86_64 Linux build machine, running that image requires ARM64 emulation, typically QEMU registered with `binfmt_misc` on the host running the container engine. If the image pulls successfully and the container exits with `Exec format error` at startup, check that the emulator is registered on that host.
+
+On Fedora with Podman, install the [ARM64 QEMU user-mode package](https://packages.fedoraproject.org/pkgs/qemu/qemu-user-static-aarch64/) and reload the registrations:
+
+```bash
+sudo dnf install qemu-user-static-aarch64
+sudo systemctl restart systemd-binfmt
+```
+
+Before deploying, run the following from the build machine. Use the same engine, image and platform as your deployment. This example should print `arm64`.
+
+```bash
+podman run --rm --platform linux/arm64 \
+  docker.io/library/node:24-bookworm node -p process.arch
+```
+
+With Podman on Linux, Catapult mounts the project with the shared SELinux label option (`:z`). Podman can recursively relabel files in the project directory so that builds can read the source and write to `.catapult/` with SELinux enforcing.
+
 With `local` and `container`, the standalone output is sent as one compressed tar stream over SSH. `nextjs_upload_archive` is deprecated: it is ignored with a warning.
 
 See Next.js' [`output: 'standalone'` documentation](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output) for the upstream standalone output details.

@@ -119,15 +119,13 @@ async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild
 export interface BuilderRun {
   /** Builder image, e.g. golang:1.27-bookworm. */
   image: string
-  /** Shell command run in the project mounted on /src. It writes its outputs in $CATAPULT_OUT. */
-  command: string
+  /** Shell commands run in the project mounted on /src. They write their outputs in $CATAPULT_OUT. */
+  commands: string[]
   env?: Record<string, string>
   /** Cache volumes: name suffix to path in the container. */
   caches?: Record<string, string>
   /** Prefix of the cache volume names, e.g. go. */
   cacheName: string
-  /** What is built, for messages, e.g. app. */
-  label: string
 }
 
 /**
@@ -164,13 +162,15 @@ export async function runInBuilder(request: Request, run: BuilderRun): Promise<s
   const out = outputDir(root, platform)
   const inside = outputDir(CONTAINER_ROOT, platform)
   const env = { ...run.env, ...config.env }
+  // Share the SELinux label across builds that mount the same project.
+  const mountOptions = engine === 'podman' && process.platform === 'linux' ? ':z' : ''
   const args = [
     'run',
     '--rm',
     '--platform',
     platform,
     '-v',
-    `${root}:${CONTAINER_ROOT}`,
+    `${root}:${CONTAINER_ROOT}${mountOptions}`,
     '-w',
     CONTAINER_ROOT,
   ]
@@ -184,12 +184,18 @@ export async function runInBuilder(request: Request, run: BuilderRun): Promise<s
   // Linux writes as root: give the outputs back.
   const owner =
     engine === 'docker' && process.platform === 'linux' && process.getuid && process.getgid
-      ? ` && chown -R ${process.getuid()}:${process.getgid()} ${q(inside)}`
+      ? `chown -R ${process.getuid()}:${process.getgid()} ${q(inside)}`
       : ''
-  args.push(image, 'sh', '-c', `mkdir -p ${q(inside)} && ${run.command}${owner}`)
+  const commands = [`mkdir -p ${q(inside)}`, ...run.commands]
+  if (owner) commands.push(owner)
+  args.push(image, 'sh', '-c', commands.join(' &&\n'))
 
-  step(request, `build ${run.label} (${platform}) in ${image} with ${engine}`)
-  if (request.verbose >= Verbose.TRACE) request.logger.cmd(`${engine} ${args.join(' ')}`)
+  if (request.verbose >= Verbose.NORMAL) {
+    request.logger.log(`    Container build · ${engine} · ${image} · ${platform}`)
+  }
+  if (request.verbose >= Verbose.TRACE) {
+    for (const command of commands) request.logger.cmd(command)
+  }
   const subprocess = execa(engine, args, { all: true })
   if (request.verbose >= Verbose.DEBUG) subprocess.all?.pipe(process.stdout)
   await subprocess.catch((error: unknown) => {
@@ -206,11 +212,10 @@ async function buildContainer(tool: Toolchain, request: Request): Promise<LocalB
   const { command, env } = tool.build(request.target, 'container')
   const out = await runInBuilder(request, {
     image: config.image ?? tool.image,
-    command,
+    commands: [command],
     env,
     caches: tool.containerCaches,
     cacheName: tool.name,
-    label: tool.binary,
   })
   await checkBinary(request, `${out}/${tool.binary}`)
   return { out, binary: tool.binary }
