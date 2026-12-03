@@ -12,7 +12,7 @@ import { artifact, usePreparedTasks } from './adonisjs.ts'
 
 set('build_default_location', 'local')
 
-usePreparedTasks()
+usePreparedTasks({ serverInstall: true })
 
 let warned = false
 desc('Builds the AdonisJS application locally')

@@ -181,7 +181,7 @@ import '@catapultjs/deploy/recipes/vitepress'
 import '@catapultjs/deploy/recipes/adonisjs'
 ```
 
-`build.location`: `remote` (default) builds on the server and does not override `deploy:update_code` — pair with `git` or `rsync`; AdonisJS 7 needs Node.js 24+ on the server; `remote` also needs an official Node.js build (Debian/Ubuntu packages lack the type stripping `node ace` uses). `adonisjs:prepare` / `nextjs:prepare` check the server Node.js against `engines.node` of the project and of `@adonisjs/core` / `next` (from the lockfile) in every location. `local` builds before `deploy:lock`, uploads `source_path` (`<adonisjs_path>/build/.` by default) and installs production deps on the server. `container` builds and installs production deps in `node:<server major>-bookworm` for the server platform (native modules match, no package manager on the server); project `node_modules`/`build` untouched; `build.image`, `build.engine`, `build.env` apply. With `local`/`container`, no transfer recipe.
+`build.location`: `remote` (default) builds on the server and does not override `deploy:update_code` — pair with `git` or `rsync`; AdonisJS 7 needs Node.js 24+ on the server; `remote` also needs an official Node.js build (Debian/Ubuntu packages lack the type stripping `node ace` uses). `adonisjs:prepare` / `nextjs:prepare` check the server Node.js against `engines.node` of the project and of `@adonisjs/core` / `next` (from the lockfile) in every location. `local` builds before `deploy:lock`, installs production deps in `build/` locally (native modules match this machine: fine on a Linux x64 CI runner for x64 servers, use `container` from macOS) and uploads `source_path` (`<adonisjs_path>/build/.` by default); no package manager on the server. `container` builds and installs production deps in `node:<server major>-bookworm` for the server platform (native modules match, no package manager on the server); project `node_modules`/`build` untouched; `build.image`, `build.engine`, `build.env` apply. With `local`/`container`, no transfer recipe.
 
 | Task | Inserted | Description |
 | --- | --- | --- |
@@ -213,7 +213,7 @@ import '@catapultjs/deploy/recipes/adonisjs'
 import '@catapultjs/deploy/recipes/adonisjs_local'
 ```
 
-Deprecated: alias of `recipes/adonisjs` with `build: { location: 'local' }` (same pipeline, prints a warning). Prefer `recipes/adonisjs` with `local`, or `container` for native modules.
+Deprecated: alias of `recipes/adonisjs` with `build: { location: 'local' }` (same pipeline as before, prints a warning), except that production deps are still installed on the server. Prefer `recipes/adonisjs` with `local`, or `container` for native modules.
 
 Local build + artifact upload. Same `ace:*` tasks as `adonisjs`. Copies `package.json`, lockfile, and optionally `pnpm-workspace.yaml`, `.npmrc`, `ecosystem.config.cjs` into the local `build/` before uploading.
 

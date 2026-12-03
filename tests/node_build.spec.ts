@@ -131,7 +131,7 @@ test.group('adonisjs — build locations', () => {
     )
   }).timeout(60_000)
 
-  test('installs production dependencies on the server after a local build', async ({ assert }) => {
+  test('installs production dependencies locally after a local build', async ({ assert }) => {
     await scenario(
       {
         recipe: 'adonisjs',
@@ -142,8 +142,30 @@ test.group('adonisjs — build locations', () => {
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
         assert.isUndefined(builderRun(run))
+        const install = run.calls.find((call) => call.bin === 'npm' && call.side === 'local')
+        assert.deepEqual(install?.args, ['ci', '--omit=dev'])
+        assert.equal(install?.cwd, join(run.env.root, 'project', 'build'))
+        // The server only receives the build output with its dependencies.
         const release = run.env.releasePath('web', R1)
         assert.equal(await read(join(release, 'bin', 'server.js')), 'server')
+        assert.isTrue(existsSync(join(release, 'node_modules', 'dep', 'platform.txt')))
+        assert.lengthOf(remoteNpm(run), 0)
+      }
+    )
+  }).timeout(60_000)
+
+  test('adonisjs_local still installs production dependencies on the server', async ({
+    assert,
+  }) => {
+    await scenario(
+      {
+        recipe: 'adonisjs_local',
+        files: ADONIS,
+        tasks: ['deploy:build', 'deploy:release', 'deploy:update_code', 'deploy:install'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.isFalse(run.calls.some((call) => call.bin === 'npm' && call.side === 'local'))
         assert.deepEqual(
           remoteNpm(run).map((call) => call.args.join(' ')),
           ['ci --omit=dev']

@@ -97,7 +97,10 @@ const INSTALL_FILES = [
   'ecosystem.config.cjs',
 ]
 
-async function buildLocally(): Promise<string> {
+/** Set by recipes/adonisjs_local: production dependencies installed on the server. */
+let serverInstall = false
+
+async function buildLocally(ctx: TaskContext): Promise<string> {
   const adonisjsPath = get<string>('adonisjs_path', '')
   const cwd = adonisjsPath || process.cwd()
 
@@ -112,6 +115,11 @@ async function buildLocally(): Promise<string> {
     if (existsSync(resolve(cwd, file))) await copyFile(resolve(cwd, file), join(build, file))
   }
   await mkdir(join(build, 'tmp'), { recursive: true })
+  // Production dependencies installed here: the server only needs Node.js. Native
+  // modules then match this machine, use build.location "container" otherwise.
+  if (!serverInstall) {
+    await local(pmCommands(ctx.config.packageManager ?? 'npm').installProd, { cwd: build })
+  }
   return build
 }
 
@@ -164,7 +172,7 @@ export function artifact(ctx: TaskContext): Promise<string> {
   const key = location === 'container' ? ctx.host.name : 'local'
   let pending = artifacts.get(key)
   if (!pending) {
-    pending = location === 'container' ? buildInContainer(ctx) : buildLocally()
+    pending = location === 'container' ? buildInContainer(ctx) : buildLocally(ctx)
     artifacts.set(key, pending)
   }
   return pending
@@ -172,10 +180,12 @@ export function artifact(ctx: TaskContext): Promise<string> {
 
 /**
  * Replaces the server build steps with the prepared ones: deploy:build builds the
- * output, deploy:update_code uploads it, deploy:install installs the production
- * dependencies on the server, except for a container build which includes them.
+ * output with its production dependencies, deploy:update_code uploads it. With
+ * `serverInstall` (recipes/adonisjs_local), a local build leaves the production
+ * dependencies to deploy:install, on the server.
  */
-export function usePreparedTasks(): void {
+export function usePreparedTasks(options: { serverInstall?: boolean } = {}): void {
+  serverInstall = options.serverInstall ?? false
   desc('Builds the AdonisJS application locally or in a container')
   task('deploy:build', async (ctx: TaskContext) => {
     await artifact(ctx)
@@ -192,9 +202,9 @@ export function usePreparedTasks(): void {
     await artifacts.get('local')
     await upload(localSource(), ctx.paths.release)
   })
-  desc('Installs production dependencies in the release, unless built in a container')
+  desc('Installs production dependencies in the release, with recipes/adonisjs_local only')
   task('deploy:install', () => {
-    if (nativeBuild().location === 'container') return
+    if (!serverInstall || nativeBuild().location === 'container') return
     cd('{{release_path}}')
     run(pmInstallProd())
   })

@@ -78,6 +78,34 @@ The action installs dependencies with the detected package manager:
 
 You can still prepare the runtime yourself before the action, for example with `actions/setup-node`, `pnpm/action-setup`, or Bun setup if your project needs a specific toolchain version.
 
+## Build in CI
+
+The runner already has the project dependencies installed by the action, so it can build the application and send a ready-to-run release: the server then needs no package manager, no dev dependencies and no build memory. Set `build.location` to `local` in the recipes that support it:
+
+```ts
+import { defineConfig, set } from '@catapultjs/deploy'
+import '@catapultjs/deploy/recipes/adonisjs'
+
+set('build', { location: 'local' })
+```
+
+| Recipe                      | With `local` on the runner                                                 |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `nextjs`                    | Standalone server built on the runner and uploaded                         |
+| `adonisjs`                  | `build/` with its production dependencies installed on the runner          |
+| `laravel_go`                | Binary cross-compiled for the server architecture                          |
+| `laravel_rust`              | Binary built on the runner, for servers of the runner architecture only    |
+
+Pick a runner of the server architecture: native modules installed on the runner (`sharp`, `bcrypt`) then suit the server. `ubuntu-latest` is Linux x64; for an arm64 server, run the job on a Linux arm64 runner such as `ubuntu-24.04-arm`:
+
+```yaml
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04-arm
+```
+
+Otherwise, use `build: { location: 'container' }`, which builds for the server platform from any runner: Docker is available on the runners, but a build for another architecture runs under emulation and takes longer. A module compiled from source on the runner may also require a newer glibc than the server's: `container` builds in an image whose glibc is not newer than the server's.
+
 ## Store SSH and host config in secrets
 
 Keep sensitive values out of the repository by reading them from environment variables in `deploy.ts`:
