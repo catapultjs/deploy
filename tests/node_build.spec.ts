@@ -27,6 +27,66 @@ const remoteNpm = (run: Run) =>
 const read = (file: string) => readFile(file, 'utf8')
 
 test.group('nextjs — build locations', () => {
+  test('keeps artifacts for different Node images on the same platform', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'nextjs',
+        files: NEXT,
+        store: { build: { location: 'container' } },
+        remotes: [
+          { name: 'first', arch: 'aarch64', nodeVersion: 'v22.4.1' },
+          { name: 'second', arch: 'aarch64', nodeVersion: 'v24.13.0' },
+          { name: 'third', arch: 'aarch64', nodeVersion: 'v22.4.1' },
+        ],
+        tasks: ['nextjs:prepare', 'deploy:release', 'deploy:update_code'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const builds = run.calls.filter(
+          (call) =>
+            call.bin === 'podman' &&
+            call.args[0] === 'run' &&
+            call.args.at(-1)?.includes('CATAPULT_OUT')
+        )
+        assert.lengthOf(builds, 2)
+        for (const [host, major] of [
+          ['first', 22],
+          ['second', 24],
+          ['third', 22],
+        ] as const) {
+          assert.equal(
+            await read(join(run.env.releasePath(host, R1), 'builder-image.txt')),
+            `node:${major}-bookworm`
+          )
+        }
+      }
+    )
+  }).timeout(60_000)
+
+  test('rebuilds in the same process for the next release', async ({ assert }) => {
+    for (const location of ['local', 'container']) {
+      await scenario(
+        {
+          recipe: 'nextjs',
+          files: NEXT,
+          store: { build: { location } },
+          nextRelease: 'next-release',
+          tasks: ['nextjs:prepare'],
+        },
+        (run) => {
+          assert.equal(run.exitCode, 0, run.stderr)
+          assert.lengthOf(
+            run.calls.filter(
+              (call) =>
+                call.bin === 'npm' && call.args.includes('next') && call.args.includes('build')
+            ),
+            2
+          )
+        }
+      )
+    }
+  }).timeout(60_000)
+
   test('builds the standalone server in a container of the server platform', async ({ assert }) => {
     await scenario(
       {
@@ -265,6 +325,10 @@ test.group('node — version requirements', () => {
       ['20.2.0', '~20.1.0', false],
       ['22.4.1', '22.x', true],
       ['24.0.0', '>= 18 < 23', false],
+      ['24.13.0', '<=24', true],
+      ['24.13.0', '>24', false],
+      ['24.13.0', '22 - 24', true],
+      ['24.0.0-rc.1', '>=24', false],
       ['22.0.0', 'lts/*', null],
     ]
     for (const [version, range, expected] of cases) {

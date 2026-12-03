@@ -22,7 +22,7 @@ import {
 } from '../index.ts'
 import { getPackageLockFileName, q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { buildExports, nodeContainerBuild } from './node/container.ts'
+import { buildExports, createBuildCache, nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -151,6 +151,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
   }
   const commands = pmCommands(ctx.config.packageManager ?? 'npm')
   const out = await nodeContainerBuild({
+    release: ctx.release,
     host: ctx.host,
     logger: ctx.logger,
     verbose: ctx.config.verbose ?? 0,
@@ -170,7 +171,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
   return out
 }
 
-const artifacts = new Map<string, Promise<string>>()
+const buildCache = createBuildCache()
 
 /** Local directory uploaded by a local build: source_path, else the build output. */
 function localSource(): string {
@@ -184,12 +185,14 @@ function localSource(): string {
 
 /** Build output to deliver to a host: built once locally, or per platform in a container. */
 export function artifact(ctx: TaskContext): Promise<string> {
+  const artifacts = buildCache(ctx.release)
   const location = nativeBuild().location
   const key = location === 'container' ? ctx.host.name : 'local'
   let pending = artifacts.get(key)
   if (!pending) {
     pending = location === 'container' ? buildInContainer(ctx) : buildLocally(ctx)
     artifacts.set(key, pending)
+    pending.catch(() => artifacts.delete(key))
   }
   return pending
 }
@@ -209,13 +212,13 @@ export function usePreparedTasks(options: { serverInstall?: boolean } = {}): voi
   desc('Uploads the AdonisJS build output')
   task('deploy:update_code', async (ctx: TaskContext) => {
     if (nativeBuild().location === 'container') {
-      const output = await (artifacts.get(ctx.host.name) ?? artifact(ctx))
+      const output = await artifact(ctx)
       await upload(`${output}/.`, ctx.paths.release)
       return
     }
     // A local build uploads source_path (the build output by default), built by this
     // deployment or by a previous one when deploy:update_code runs alone.
-    await artifacts.get('local')
+    await buildCache(ctx.release).get('local')
     await upload(localSource(), ctx.paths.release)
   })
   desc('Installs production dependencies in the release, with recipes/adonisjs_local only')

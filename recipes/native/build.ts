@@ -4,6 +4,7 @@
  */
 import { execa } from 'execa'
 import { open } from 'node:fs/promises'
+import { join, posix } from 'node:path'
 import type { Host } from '../../src/types.ts'
 import type { CatapultLogger } from '../../src/logger.ts'
 import { Verbose } from '../../src/enums.ts'
@@ -119,6 +120,8 @@ async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild
 export interface BuilderRun {
   /** Builder image, e.g. golang:1.27-bookworm. */
   image: string
+  /** Isolates outputs from distinct builds for the same platform. */
+  outputSubdirectory?: string
   /** Shell commands run in the project mounted on /src. They write their outputs in $CATAPULT_OUT. */
   commands: string[]
   env?: Record<string, string>
@@ -159,8 +162,8 @@ export async function runInBuilder(request: Request, run: BuilderRun): Promise<s
     )
   }
 
-  const out = outputDir(root, platform)
-  const inside = outputDir(CONTAINER_ROOT, platform)
+  const out = join(outputDir(root, platform), run.outputSubdirectory ?? '')
+  const inside = posix.join(outputDir(CONTAINER_ROOT, platform), run.outputSubdirectory ?? '')
   const env = { ...run.env, ...config.env }
   // Share the SELinux label across builds that mount the same project.
   const mountOptions = engine === 'podman' && process.platform === 'linux' ? ':z' : ''

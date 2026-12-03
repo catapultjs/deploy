@@ -24,7 +24,7 @@ import {
 } from '../index.ts'
 import { q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { buildExports, nodeContainerBuild } from './node/container.ts'
+import { buildExports, createBuildCache, nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -121,6 +121,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
     throw new Error('nextjs_path must be inside the project to build in a container')
   const commands = pmCommands(ctx.config.packageManager ?? 'npm')
   const out = await nodeContainerBuild({
+    release: ctx.release,
     host: ctx.host,
     logger: ctx.logger,
     verbose: ctx.config.verbose ?? 0,
@@ -139,16 +140,18 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
   return assemble(join(out, 'app'))
 }
 
-const artifacts = new Map<string, Promise<string>>()
+const buildCache = createBuildCache()
 
 /** Standalone output to deliver to a host: built once locally, or per platform in a container. */
 export function artifact(ctx: TaskContext): Promise<string> {
+  const artifacts = buildCache(ctx.release)
   const location = nativeBuild().location
   const key = location === 'container' ? ctx.host.name : 'local'
   let pending = artifacts.get(key)
   if (!pending) {
     pending = location === 'container' ? buildInContainer(ctx) : buildLocally()
     artifacts.set(key, pending)
+    pending.catch(() => artifacts.delete(key))
   }
   return pending
 }
@@ -159,7 +162,7 @@ export function artifact(ctx: TaskContext): Promise<string> {
  */
 async function builtArtifact(ctx: TaskContext): Promise<string> {
   const location = nativeBuild().location
-  const pending = artifacts.get(location === 'container' ? ctx.host.name : 'local')
+  const pending = buildCache(ctx.release).get(location === 'container' ? ctx.host.name : 'local')
   if (pending) return pending
   if (location === 'container') return artifact(ctx)
   return standalone(resolve(get<string>('nextjs_path', '')))

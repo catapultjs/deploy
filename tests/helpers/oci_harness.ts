@@ -232,11 +232,14 @@ switch (cmd) {
     // Builder images run their command on this machine: /src is the mounted project.
     if (rest[i].startsWith('builder/') || rest[i].startsWith('node:')) {
       const command = rest[rest.length - 1]
-      if (command.includes('ldd --version')) { console.log(process.env.FAKE_IMAGE_LDD || 'ldd (Debian GLIBC 2.36-9) 2.36'); break }
+      if (command.includes('ldd --version')) {
+        fs.writeSync(1, (process.env.FAKE_IMAGE_LDD || 'ldd (Debian GLIBC 2.36-9) 2.36') + '\\n')
+        break
+      }
       const mounts = []
       for (let j = 0; j < rest.length; j++) if (rest[j] === '-v') mounts.push(rest[j + 1])
       const root = mounts.map((mount) => mount.split(':')).find(([, target]) => target === '/src')[0]
-      const env = { ...process.env, FAKE_ARCH: { 'linux/amd64': 'x86_64', 'linux/arm64': 'aarch64' }[opts['--platform']] || 'x86_64' }
+      const env = { ...process.env, FAKE_BUILDER_IMAGE: rest[i], FAKE_ARCH: { 'linux/amd64': 'x86_64', 'linux/arm64': 'aarch64' }[opts['--platform']] || 'x86_64' }
       // Named volumes become directories of the state; /src is the project.
       // /work (the copy of the Node.js builds) never touches the real filesystem root.
       const paths = [['/work', path.join(process.env.OCI_STATE, 'work')], ['/src', root]]
@@ -286,7 +289,7 @@ const remote = JSON.parse(process.env.OCI_REMOTES)[target]
 const command = Buffer.from(process.argv.at(-1).match(/echo ([A-Za-z0-9+/=]+)\\|/)[1], 'base64').toString()
 const result = spawnSync('bash', ['-c', command], {
   stdio: 'inherit',
-  env: { ...process.env, OCI_SIDE: 'remote-' + target, FAKE_ARCH: remote.arch, PATH: remote.path },
+  env: { ...process.env, OCI_SIDE: 'remote-' + target, FAKE_ARCH: remote.arch, PATH: remote.path, FAKE_NODE_VERSION: remote.nodeVersion ?? process.env.FAKE_NODE_VERSION },
 })
 process.exit(result.status ?? 1)
 `
@@ -332,7 +335,7 @@ const fs = require('node:fs')
 const [cmd] = process.argv.slice(2)
 fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'mytool', args: [cmd], cwd: process.cwd(), out: process.env.CATAPULT_OUT, cache: process.env.MYTOOL_CACHE, arch: process.env.MYTOOL_ARCH }) + '\\n')
 if (cmd === 'version') process.exit(process.env.MYTOOL_MISSING ? 127 : 0)
-if (process.env.MYTOOL_FAIL) { process.stderr.write('error: cannot find package\\n'); process.exit(1) }
+if (process.env.MYTOOL_FAIL) { fs.writeSync(2, 'error: cannot find package\\n'); process.exit(1) }
 const arch = process.env.MYTOOL_WRONG ? 'aarch64' : process.env.MYTOOL_ARCH || process.env.FAKE_ARCH || 'x86_64'
 const header = Buffer.alloc(64)
 header.writeUInt32BE(0x7f454c46, 0)
@@ -409,6 +412,7 @@ if (args.includes('next') && args.includes('build')) {
   fs.mkdirSync('.next/standalone/.next', { recursive: true })
   fs.writeFileSync('.next/standalone/server.js', 'server')
   fs.writeFileSync('.next/standalone/node_modules/native/platform.txt', platform)
+  fs.writeFileSync('.next/standalone/builder-image.txt', process.env.FAKE_BUILDER_IMAGE || 'host')
   fs.mkdirSync('.next/static', { recursive: true })
   fs.writeFileSync('.next/static/chunk.js', 'chunk')
 }
@@ -424,7 +428,7 @@ const NODE = `#!${process.execPath}
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'node', args, cwd: process.cwd(), buildEnv: process.env.BUILD_ENV_PROBE }) + '\\n')
-if (args[0] === '--version') { if (process.env.FAKE_NODE_MISSING) process.exit(127); console.log(process.env.FAKE_NODE_VERSION || 'v22.4.1'); process.exit(0) }
+if (args[0] === '--version') { if (process.env.FAKE_NODE_MISSING) process.exit(127); fs.writeSync(1, (process.env.FAKE_NODE_VERSION || 'v22.4.1') + '\\n'); process.exit(0) }
 if (args[0] === 'ace' && args[1] === 'build') {
   fs.mkdirSync('build/bin', { recursive: true })
   fs.writeFileSync('build/bin/server.js', 'server')
@@ -540,6 +544,7 @@ export interface Remote {
   name: string
   engines?: string[]
   arch?: string
+  nodeVersion?: string
   images?: Record<string, string>
   /** `false` when rsync is not installed on the server. */
   rsync?: boolean
@@ -567,6 +572,7 @@ export interface Scenario {
   deploy?: boolean
   store?: Record<string, unknown>
   release?: string
+  nextRelease?: string
   remotes?: Remote[]
   localEngines?: string[]
   localImages?: Record<string, string>
@@ -687,7 +693,7 @@ async function runOci(options: Scenario) {
       )
     }
 
-    const remoteEnv: Record<string, { arch: string; path: string }> = {}
+    const remoteEnv: Record<string, { arch: string; path: string; nodeVersion?: string }> = {}
     for (const remote of remotes) {
       const target = `deploy@${remote.name}`
       const bin = join(root, `remote-bin-${remote.name}`)
@@ -695,6 +701,7 @@ async function runOci(options: Scenario) {
       if (remote.rsync !== false) await writeFile(join(bin, 'rsync'), RSYNC, { mode: 0o755 })
       remoteEnv[target] = {
         arch: remote.arch ?? 'x86_64',
+        nodeVersion: remote.nodeVersion,
         path: [bin, shared, tools].join(delimiter),
       }
       await mkdir(join(env.deployPath(remote.name), 'releases'), { recursive: true })
@@ -739,6 +746,7 @@ async function runOci(options: Scenario) {
         JSON.stringify({ container_project: 'app', ...options.store }).replaceAll('$ROOT', root)
       ),
       release: options.release ?? R1,
+      nextRelease: options.nextRelease,
       hosts: remotes.map((remote) => ({
         name: remote.name,
         ssh: `deploy@${remote.name}`,

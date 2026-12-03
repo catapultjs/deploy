@@ -5,78 +5,15 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { satisfies as semverSatisfies, valid, validRange } from 'semver'
 import type { Host } from '../../src/types.ts'
 import type { CatapultLogger } from '../../src/logger.ts'
 import { q, ssh } from '../../src/utils.ts'
 
-type Version = [number, number, number]
-
-function parse(version: string): Version | null {
-  const match = /^v?(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?/.exec(version.trim())
-  if (!match) return null
-  const part = (value?: string) => (value === undefined || /[x*]/.test(value) ? 0 : Number(value))
-  return [Number(match[1]), part(match[2]), part(match[3])]
-}
-
-function compare(a: Version, b: Version): number {
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
-}
-
-/** Whether `version` satisfies one comparator, e.g. `>=24`, `^22.12.0`, `~20.1`, `22.x`. */
-function comparator(version: Version, item: string): boolean | null {
-  const match = /^(>=|<=|>|<|=|\^|~)?\s*(v?\d+(?:\.(?:\d+|x|\*))?(?:\.(?:\d+|x|\*))?)$/.exec(item)
-  if (!match) return item === '*' || item === '' ? true : null
-  const [, operator = '', raw] = match
-  const bound = parse(raw)
-  if (!bound) return null
-  const given = raw
-    .replace(/^v/, '')
-    .split('.')
-    .filter((piece) => /^\d+$/.test(piece)).length
-  switch (operator) {
-    case '>=':
-      return compare(version, bound) >= 0
-    case '>':
-      return compare(version, bound) > 0
-    case '<=':
-      return compare(version, bound) <= 0
-    case '<':
-      return compare(version, bound) < 0
-    case '^':
-      return version[0] === bound[0] && compare(version, bound) >= 0
-    case '~':
-      return (
-        version[0] === bound[0] &&
-        (given < 2 || version[1] === bound[1]) &&
-        compare(version, bound) >= 0
-      )
-    default:
-      // 22, 22.x, 22.12: a partial version matches every version it prefixes.
-      if (given === 1) return version[0] === bound[0]
-      if (given === 2) return version[0] === bound[0] && version[1] === bound[1]
-      return compare(version, bound) === 0
-  }
-}
-
-/**
- * Whether a Node.js version satisfies an `engines.node` range: `||` alternatives of
- * space separated comparators. null when the range uses an unsupported syntax.
- */
+/** Returns null when the version or range cannot be interpreted as npm semver. */
 export function satisfies(version: string, range: string): boolean | null {
-  const parsed = parse(version)
-  if (!parsed) return null
-  let unknown = false
-  for (const alternative of range.split('||')) {
-    const items = alternative
-      .trim()
-      .replace(/(>=|<=|>|<|=|\^|~)\s+/g, '$1')
-      .split(/\s+/)
-      .filter(Boolean)
-    const results = (items.length ? items : ['*']).map((item) => comparator(parsed, item))
-    if (results.every((result) => result === true)) return true
-    if (results.includes(null) && !results.includes(false)) unknown = true
-  }
-  return unknown ? null : false
+  if (!valid(version) || validRange(range) === null) return null
+  return semverSatisfies(version, range)
 }
 
 function readJson(file: string): Record<string, unknown> | null {
@@ -119,7 +56,7 @@ export async function serverNodeVersion(host: Host): Promise<string> {
     host,
     `set +e\n${q(host.bin?.node ?? 'node')} --version 2>/dev/null || true`
   )
-  const version = /^v(\d+\.\d+\.\d+)/.exec(stdout.trim())?.[1]
+  const version = valid(stdout.trim())
   if (!version) {
     throw new Error(
       `[${host.name}] Node.js was not found on the server: it runs the application and sets the version of the builder image`

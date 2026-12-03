@@ -3,6 +3,7 @@
  * modules (sharp, bcrypt, better-sqlite3) are compiled for the server. Internal to the
  * Node.js recipes.
  */
+import { createHash } from 'node:crypto'
 import type { Host } from '../../src/types.ts'
 import type { CatapultLogger } from '../../src/logger.ts'
 import { q } from '../../src/utils.ts'
@@ -28,6 +29,7 @@ export async function nodeMajor(host: Host): Promise<string> {
 }
 
 interface NodeBuild {
+  release: string
   host: Host
   logger: CatapultLogger
   verbose: number
@@ -39,7 +41,20 @@ interface NodeBuild {
   exclude: string[]
 }
 
-const builds = new Map<string, Promise<string>>()
+/** Share artifacts between hosts of one release and discard them on the next run. */
+export function createBuildCache() {
+  let release: string | undefined
+  let builds = new Map<string, Promise<string>>()
+  return (nextRelease: string) => {
+    if (release !== nextRelease) {
+      release = nextRelease
+      builds = new Map()
+    }
+    return builds
+  }
+}
+
+const buildCache = createBuildCache()
 
 /**
  * Runs `script` in `node:<server major>-bookworm` (or `build.image`) on a copy of the
@@ -49,7 +64,8 @@ const builds = new Map<string, Promise<string>>()
 export async function nodeContainerBuild(build: NodeBuild): Promise<string> {
   const target = await targetOf(build.host)
   const image = nativeBuild().image ?? `node:${await nodeMajor(build.host)}-bookworm`
-  const key = `${build.name}|${target.platform}|${image}`
+  const key = JSON.stringify([build.name, target.platform, target.libc, target.glibc, image])
+  const builds = buildCache(build.release)
   let pending = builds.get(key)
   if (!pending) {
     const excludes = ['node_modules', '.catapult', ...build.exclude]
@@ -70,12 +86,14 @@ export async function nodeContainerBuild(build: NodeBuild): Promise<string> {
       { host: build.host, target, logger: build.logger, verbose: build.verbose },
       {
         image,
+        outputSubdirectory: `${build.name}-${createHash('sha256').update(key).digest('hex')}`,
         commands: command,
         caches: { npm: '/root/.npm' },
         cacheName: build.name,
       }
     )
     builds.set(key, pending)
+    pending.catch(() => builds.delete(key))
   }
   return pending
 }

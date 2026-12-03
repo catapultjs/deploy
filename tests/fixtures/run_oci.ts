@@ -13,6 +13,7 @@ interface Input {
   deploy?: boolean
   store?: Record<string, unknown>
   release: string
+  nextRelease?: string
   hosts: { name: string; ssh: string; deployPath: string }[]
   tasks?: string[]
   rollback?: { host: string; target: string }
@@ -38,9 +39,15 @@ const ctx = {
 // As the CLI does: package manager helpers read the deploy context.
 Context.set(ctx as never)
 
-for (const host of hosts) {
-  for (const name of input.tasks ?? []) await runTask(name, ctx, host)
+for (const release of [input.release, input.nextRelease]) {
+  if (!release) continue
+  const taskContext = { ...ctx, release }
+  Context.set(taskContext as never)
+  for (const host of hosts) {
+    for (const name of input.tasks ?? []) await runTask(name, taskContext, host)
+  }
 }
+Context.set(ctx as never)
 
 if (input.deploy) {
   // As defineConfig does without healthcheck URL. deploy:cleanup relies on GNU find
