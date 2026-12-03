@@ -1,0 +1,26 @@
+{
+  "$schema": "https://catapultjs.com/schema/deploy.schema.json",
+  "version": 1,
+  "recipes": ["quadlet"],
+  "config": {
+    "keepReleases": 2,
+    "hosts": [
+      {
+        "name": "staging",
+        "ssh": {
+          "user": "SSH_USER",
+          "host": "SSH_IP"
+        },
+        "deployPath": "/var/tmp/catapult-quadlet-hello",
+        "healthcheck": {
+          "url": "http://127.0.0.1:8789/",
+          "retries": 3
+        }
+      }
+    ]
+  },
+  "store": {
+    "container_project": "catapult-quadlet-hello",
+    "container_build_engine": "podman"
+  }
+}

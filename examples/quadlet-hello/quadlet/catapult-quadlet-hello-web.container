@@ -1,0 +1,9 @@
+[Unit]
+Description=Catapult Hello World
+
+[Container]
+Image={{image}}
+PublishPort=127.0.0.1:8789:8080
+
+[Install]
+WantedBy=default.target
