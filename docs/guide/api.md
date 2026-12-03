@@ -240,9 +240,10 @@ Per-host binary paths are configured in `defineConfig`:
 Executes a shell command on the local machine. Flushes any queued `run()` commands first.
 Prints the command at `Verbose.TRACE` level and streams stdout at `Verbose.DEBUG` level.
 
-| Option | Type     | Description                                                     |
-| ------ | -------- | --------------------------------------------------------------- |
-| `cwd?` | `string` | Working directory for the command (defaults to `process.cwd()`) |
+| Option | Type                     | Description                                                     |
+| ------ | ------------------------ | --------------------------------------------------------------- |
+| `cwd?` | `string`                 | Working directory for the command (defaults to `process.cwd()`) |
+| `env?` | `Record<string, string>` | Variables added to the environment of the command               |
 
 ```typescript
 task('my:task', async () => {

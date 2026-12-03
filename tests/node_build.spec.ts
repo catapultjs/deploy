@@ -175,6 +175,66 @@ test.group('adonisjs — build locations', () => {
   }).timeout(60_000)
 })
 
+test.group('node — build.env', () => {
+  test('passes build.env to the install and build on the server', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'adonisjs',
+        files: ADONIS,
+        store: { build: { env: { BUILD_ENV_PROBE: "it's set" } } },
+        tasks: ['deploy:release', 'deploy:update_code', 'deploy:install', 'deploy:build'],
+      },
+      (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const install = remoteNpm(run).find((call) => call.args[0] === 'ci')
+        assert.equal(install?.buildEnv, "it's set")
+        const build = run.calls.find((call) => call.bin === 'node' && call.args[0] === 'ace')
+        assert.equal(build?.side.startsWith('remote'), true)
+        assert.equal(build?.buildEnv, "it's set")
+      }
+    )
+  }).timeout(60_000)
+
+  test('passes build.env to a local build and install', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'adonisjs',
+        files: ADONIS,
+        store: { build: { location: 'local', env: { BUILD_ENV_PROBE: 'local' } } },
+        tasks: ['adonisjs:prepare'],
+      },
+      (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const local = run.calls.filter(
+          (call) =>
+            call.side === 'local' &&
+            ['node', 'npm'].includes(call.bin) &&
+            call.args[0] !== '--version'
+        )
+        assert.isAbove(local.length, 1)
+        for (const call of local) assert.equal(call.buildEnv, 'local', call.args.join(' '))
+      }
+    )
+  }).timeout(60_000)
+
+  test('passes build.env to the Next.js build on the server', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'nextjs',
+        files: NEXT,
+        store: { nextjs_path: '', build: { env: { BUILD_ENV_PROBE: 'next' } } },
+        tasks: ['deploy:release', 'deploy:update_code', 'deploy:install', 'deploy:build'],
+      },
+      (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const calls = remoteNpm(run)
+        assert.isAbove(calls.length, 1)
+        for (const call of calls) assert.equal(call.buildEnv, 'next', call.args.join(' '))
+      }
+    )
+  }).timeout(60_000)
+})
+
 test.group('adonisjs — compatibility', () => {
   test('a local build uploads source_path, as adonisjs_local did', async ({ assert }) => {
     await scenario(

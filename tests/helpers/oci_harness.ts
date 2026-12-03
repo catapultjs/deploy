@@ -396,7 +396,7 @@ if (side.startsWith('remote')) {
 const NPM = `#!${process.execPath}
 const fs = require('node:fs')
 const args = process.argv.slice(2)
-fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'npm', args, cwd: process.cwd() }) + '\\n')
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'npm', args, cwd: process.cwd(), buildEnv: process.env.BUILD_ENV_PROBE }) + '\\n')
 if (process.env.FAKE_NPM_FAIL && args[0] === 'run') { process.stderr.write('vite: build failed\\n'); process.exit(1) }
 if (args[0] === 'run' && args[1] === 'build') {
   fs.mkdirSync('public/build', { recursive: true })
@@ -406,6 +406,7 @@ if (args[0] === 'run' && args[1] === 'build') {
 if (args.includes('next') && args.includes('build')) {
   const platform = process.env.FAKE_ARCH || 'host'
   fs.mkdirSync('.next/standalone/node_modules/native', { recursive: true })
+  fs.mkdirSync('.next/standalone/.next', { recursive: true })
   fs.writeFileSync('.next/standalone/server.js', 'server')
   fs.writeFileSync('.next/standalone/node_modules/native/platform.txt', platform)
   fs.mkdirSync('.next/static', { recursive: true })
@@ -422,7 +423,7 @@ if (args[0] === 'ci' && args.includes('--omit=dev')) {
 const NODE = `#!${process.execPath}
 const fs = require('node:fs')
 const args = process.argv.slice(2)
-fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'node', args, cwd: process.cwd() }) + '\\n')
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'node', args, cwd: process.cwd(), buildEnv: process.env.BUILD_ENV_PROBE }) + '\\n')
 if (args[0] === '--version') { if (process.env.FAKE_NODE_MISSING) process.exit(127); console.log(process.env.FAKE_NODE_VERSION || 'v22.4.1'); process.exit(0) }
 if (args[0] === 'ace' && args[1] === 'build') {
   fs.mkdirSync('build/bin', { recursive: true })
@@ -590,6 +591,8 @@ export interface Call {
   bin: string
   args: string[]
   cwd: string
+  /** BUILD_ENV_PROBE seen by the fake npm and node, to check build.env. */
+  buildEnv?: string
   compose?: { project: string; files: string[]; profiles: string[] }
 }
 

@@ -63,7 +63,9 @@ With `local` and `container`, Catapult builds before the lock, copies `package.j
 
 **`local`** installs the production dependencies in `build/` on this machine, then uploads `source_path` (`<adonisjs_path>/build/.` by default): the server no longer runs the package manager. Native modules are then built for this machine: from macOS, or for a server of another architecture, use `container`. In CI on a Linux x64 runner, `local` suits Linux x64 servers (see [CI/CD](/guide/ci-cd#build-in-ci)).
 
-**`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server, runs `node ace build`, then installs the production dependencies in `build/`: native modules match the server, which no longer runs the package manager. Your `node_modules` and `build/` are not touched. Set `build.image`, `build.engine` or `build.env` as for [`nextjs`](./nextjs#build-location).
+**`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server, runs `node ace build`, then installs the production dependencies in `build/`: native modules match the server, which no longer runs the package manager. Your `node_modules` and `build/` are not touched. Set `build.image` or `build.engine` as for [`nextjs`](./nextjs#build-location).
+
+`build.env` passes variables to the install and the build in every location, for example `NODE_OPTIONS`, as for [`nextjs`](./nextjs#build-location).
 
 AdonisJS 7 requires Node.js 24 or later on the server. With `remote`, `node ace` also runs TypeScript files with the type stripping of Node.js: install an official Node.js build, as Debian and Ubuntu packages are built without it (`node -p process.features.typescript` prints `false`).
 

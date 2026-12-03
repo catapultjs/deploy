@@ -19,11 +19,12 @@ import {
   local,
   upload,
   pmExec,
+  pmInstall,
   pmCommands,
 } from '../index.ts'
 import { q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { nodeContainerBuild } from './node/container.ts'
+import { buildExports, nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -36,9 +37,23 @@ set('shared_files', ['.env'])
 set('nextjs_path', get('source_path', ''))
 set('nextjs_out_path', '.next/standalone/')
 
+/** Exports build.env before the commands of a server build. */
+function exportBuildEnv(): void {
+  const exports = buildExports()
+  if (exports) run(exports)
+}
+
+desc('Installs dependencies in the release, with build.env')
+task('deploy:install', () => {
+  exportBuildEnv()
+  cd('{{release_path}}')
+  run(pmInstall())
+})
+
 desc('Builds the Next.js app')
 task('deploy:build', () => {
   const nextjsPath = get<string>('nextjs_path')
+  exportBuildEnv()
   cd(`{{release_path}}/${nextjsPath}`)
   run(`${pmExec('next')} build`)
 
@@ -95,7 +110,7 @@ async function assemble(cwd: string): Promise<string> {
 
 async function buildLocally(): Promise<string> {
   const cwd = resolve(get<string>('nextjs_path', ''))
-  await local(pmExec('next build'), { cwd })
+  await local(pmExec('next build'), { cwd, env: nativeBuild().env })
   return assemble(cwd)
 }
 

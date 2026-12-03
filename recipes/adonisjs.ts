@@ -15,13 +15,14 @@ import {
   set,
   local,
   upload,
+  pmInstall,
   pmInstallProd,
   pmCommands,
   linkSharedPaths,
 } from '../index.ts'
 import { getPackageLockFileName, q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { nodeContainerBuild } from './node/container.ts'
+import { buildExports, nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -48,9 +49,23 @@ const ace =
     run(`${bin('node')} ace ${command} ${options.join(' ')}`)
   }
 
+/** Exports build.env before the commands of a server build. */
+function exportBuildEnv(): void {
+  const exports = buildExports()
+  if (exports) run(exports)
+}
+
+desc('Installs dependencies in the release, with build.env')
+task('deploy:install', () => {
+  exportBuildEnv()
+  cd('{{release_path}}')
+  run(pmInstall())
+})
+
 desc('Builds the AdonisJS application')
 task('deploy:build', async () => {
   const adonisjsPath = get<string>('adonisjs_path')
+  exportBuildEnv()
   cd(`{{release_path}}/${adonisjsPath}`)
   run(`${bin('node')} ace build`)
   run(`mkdir ./build/tmp`)
@@ -104,7 +119,8 @@ async function buildLocally(ctx: TaskContext): Promise<string> {
   const adonisjsPath = get<string>('adonisjs_path', '')
   const cwd = adonisjsPath || process.cwd()
 
-  await local('node ace build', { cwd })
+  const env = nativeBuild().env
+  await local('node ace build', { cwd, env })
 
   // Node.js copies rather than cp: the local shell may be cmd.exe on Windows.
   const build = resolve(cwd, 'build')
@@ -118,7 +134,7 @@ async function buildLocally(ctx: TaskContext): Promise<string> {
   // Production dependencies installed here: the server only needs Node.js. Native
   // modules then match this machine, use build.location "container" otherwise.
   if (!serverInstall) {
-    await local(pmCommands(ctx.config.packageManager ?? 'npm').installProd, { cwd: build })
+    await local(pmCommands(ctx.config.packageManager ?? 'npm').installProd, { cwd: build, env })
   }
   return build
 }
@@ -205,6 +221,7 @@ export function usePreparedTasks(options: { serverInstall?: boolean } = {}): voi
   desc('Installs production dependencies in the release, with recipes/adonisjs_local only')
   task('deploy:install', () => {
     if (!serverInstall || nativeBuild().location === 'container') return
+    exportBuildEnv()
     cd('{{release_path}}')
     run(pmInstallProd())
   })

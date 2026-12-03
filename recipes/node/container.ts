@@ -11,6 +11,16 @@ import { runInBuilder } from '../native/build.ts'
 import { targetOf } from '../native/target.ts'
 import { serverNodeVersion } from './engines.ts'
 
+/**
+ * `build.env` as a shell line exporting the variables, for the install and build
+ * commands run on the server. Empty without variables.
+ */
+export function buildExports(): string {
+  const entries = Object.entries(nativeBuild().env ?? {})
+  if (!entries.length) return ''
+  return `export ${entries.map(([name, value]) => `${name}=${q(value)}`).join(' ')}`
+}
+
 /** Major version of Node.js on the server: native modules are built for it. */
 export async function nodeMajor(host: Host): Promise<string> {
   const version = await serverNodeVersion(host)

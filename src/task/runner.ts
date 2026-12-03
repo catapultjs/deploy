@@ -60,12 +60,15 @@ export class TaskRunner {
       .replace(/\{\{release\}\}/g, this.#ctx.release)
   }
 
-  async local(command: string, options: { cwd?: string } = {}): Promise<void> {
+  async local(
+    command: string,
+    options: { cwd?: string; env?: Record<string, string> } = {}
+  ): Promise<void> {
     await this.flush()
     if (!this.#ctx) throw new Error('local() must be called inside a task')
     const verbose = this.#ctx.config.verbose ?? Verbose.SILENT
     if (verbose >= Verbose.TRACE) logger.cmd(command)
-    const subprocess = $({ shell: true, cwd: options.cwd })`${command}`
+    const subprocess = $({ shell: true, cwd: options.cwd, env: options.env })`${command}`
     if (verbose >= Verbose.DEBUG) subprocess.stdout?.pipe(process.stdout)
     await subprocess
   }

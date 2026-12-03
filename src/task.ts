@@ -59,7 +59,10 @@ export function isVerbose(level: Verbose): boolean {
   return runner.isVerbose(level)
 }
 
-export function local(command: string, options: { cwd?: string } = {}): Promise<void> {
+export function local(
+  command: string,
+  options: { cwd?: string; env?: Record<string, string> } = {}
+): Promise<void> {
   return runner.local(command, options)
 }
 

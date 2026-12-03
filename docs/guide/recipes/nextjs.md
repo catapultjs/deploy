@@ -89,10 +89,18 @@ With `local` and `container`, Catapult builds before the lock, copies `.next/sta
 
 **`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server (read with `node --version`), so native modules are compiled for the server platform and Node.js version. Your `node_modules` and `.next` are not touched; the npm cache is kept in a volume. Docker or Podman must be installed locally. Set `build.image` to use another image, `build.engine` to force `docker` or `podman`. Catapult refuses an image whose glibc is newer than the server's.
 
-| Key                     | Type      | Default       | Description                                                                    |
-| ----------------------- | --------- | ------------- | ------------------------------------------------------------------------------ |
-| `build`                 | `object`  | `remote`      | `{ location, image?, engine?, env? }`                                          |
-| `nextjs_server_path`    | `string`  | `'server.js'` | Server entry relative to the standalone output, with `local` and `container`   |
+| Key                  | Type     | Default       | Description                                                                  |
+| -------------------- | -------- | ------------- | ---------------------------------------------------------------------------- |
+| `build`              | `object` | `remote`      | `{ location, image?, engine?, env? }`                                        |
+| `nextjs_server_path` | `string` | `'server.js'` | Server entry relative to the standalone output, with `local` and `container` |
+
+`build.env` passes variables to the install and the build in every location: exported on the server with `remote`, set on this machine with `local`, passed to the container with `container`. For example, to cap the memory of the build:
+
+```typescript
+set('build', { location: 'remote', env: { NODE_OPTIONS: '--max-old-space-size=1024' } })
+```
+
+The cap makes a build that needs more memory fail with `JavaScript heap out of memory` instead of exhausting the server. On a small server, building elsewhere with `local` or `container` avoids the problem.
 
 Before building, in every location, Catapult checks the Node.js version of the server against the `engines.node` requirements of your `package.json` and of `next` (read from the lockfile), and stops the deployment when the server is too old.
 
