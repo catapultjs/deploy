@@ -19,11 +19,11 @@ Recipes are importable modules that register tasks. Application recipes usually 
 | [laravel_rust](./laravel_rust) <Badge type="warning" text="experimental" /> | Laravel Rust binary, built on the server or in a container        |
 | [rsync](./rsync)                                                            | Transfer files via rsync                                          |
 | [adonisjs](./adonisjs)                                                      | AdonisJS, built on the server, locally or in a container          |
-| [adonisjs_local](./adonisjs_local)                                          | AdonisJS local build plus artifact upload                         |
+| [adonisjs_local](./adonisjs_local) <Badge type="info" text="deprecated" />  | Use `adonisjs` with `build.location: local`                       |
 | [directus](./directus)                                                      | Directus schema and database tasks                                |
 | [nestjs](./nestjs)                                                          | NestJS remote build using standard Node.js tasks                  |
 | [nextjs](./nextjs)                                                          | Next.js, built on the server, locally or in a container           |
-| [nextjs_local](./nextjs_local)                                              | Next.js standalone server built locally and uploaded              |
+| [nextjs_local](./nextjs_local) <Badge type="info" text="deprecated" />      | Use `nextjs` with `build.location: local`                         |
 | [nextjs_static](./nextjs_static)                                            | Next.js static export with local build                            |
 | [nuxt](./nuxt)                                                              | Nuxt build and static generation tasks                            |
 | [nuxt_static](./nuxt_static)                                                | Nuxt static site with local generation                            |

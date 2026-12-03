@@ -1,75 +1,38 @@
 /**
  * TYPE: local-build
  * DESCRIPTION:
- * Builds Next.js locally and uploads a self-contained standalone server.
+ * Deprecated: use recipes/nextjs with build.location "local". Builds Next.js locally and
+ * uploads a self-contained standalone server.
  */
-import { access, cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { ssh, q } from '../src/utils.ts'
-import { dirname, resolve, join } from 'node:path'
-import { type TaskContext, task, desc, get, set, local, upload, before, pmExec } from '../index.ts'
+import { resolve } from 'node:path'
+import { checkNodeRequirements } from './node/engines.ts'
+import { type TaskContext, task, desc, get, set, before, remove } from '../index.ts'
+import { artifact, useStandaloneTasks } from './nextjs.ts'
 
 set('shared_files', get('shared_files', ['.env']))
+set('nextjs_out_path', '.next/standalone')
+set('build_default_location', 'local')
 
-function outputPath(): string {
-  return resolve(get<string>('nextjs_path', ''), get<string>('nextjs_out_path', '.next/standalone'))
-}
+useStandaloneTasks()
 
+let warned = false
 desc('Builds the Next.js standalone server locally')
-task('deploy:build', async () => {
-  const cwd = resolve(get<string>('nextjs_path', ''))
-  await local(pmExec('next build'), { cwd })
-
-  const output = outputPath()
-  const server = resolve(output, get<string>('nextjs_server_path', 'server.js'))
-  if (!server.startsWith(output + '/'))
-    throw new Error('nextjs_server_path must stay inside the standalone output')
-  try {
-    await access(server)
-  } catch {
-    throw new Error(
-      `Next.js standalone server missing at ${server}; enable output: 'standalone' and check nextjs_out_path / nextjs_server_path`
+task('deploy:build', async (ctx: TaskContext) => {
+  if (!warned) {
+    warned = true
+    ctx.logger.warning(
+      'recipes/nextjs_local is deprecated: import recipes/nextjs and set build: { location: "local" } (or "container")'
     )
   }
-  try {
-    await access(join(cwd, 'ecosystem.config.cjs'))
-    await cp(join(cwd, 'ecosystem.config.cjs'), join(output, 'ecosystem.config.cjs'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  }
-  const runtime = dirname(server)
-  await mkdir(join(runtime, '.next'), { recursive: true })
-  await cp(join(cwd, '.next/static'), join(runtime, '.next/static'), { recursive: true })
-  try {
-    await access(join(cwd, 'public'))
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    return
-  }
-  await cp(join(cwd, 'public'), join(runtime, 'public'), { recursive: true })
+  await checkNodeRequirements(ctx.host, ctx.logger, resolve(get<string>('nextjs_path', '')), [
+    'next',
+  ])
+  await artifact(ctx)
 })
 
-desc('Uploads the local Next.js standalone output')
-task('deploy:update_code', async ({ host, paths }: TaskContext) => {
-  if (!get<boolean>('nextjs_upload_archive', false)) {
-    await upload(`${outputPath()}/.`, paths.release)
-    return
-  }
-  const temporary = await mkdtemp(join(tmpdir(), 'catapult-nextjs-'))
-  const archive = join(temporary, 'release.tar.gz')
-  const remoteArchive = `${paths.cataConfig}/nextjs-${paths.release.split('/').at(-1)}.tar.gz`
-  try {
-    await local(`tar -czf ${q(archive)} -C ${q(outputPath())} .`)
-    await ssh(host, `set -e\nmkdir -p ${q(paths.cataConfig)}`)
-    try {
-      await upload(archive, remoteArchive)
-      await ssh(host, `set -e\ntar -xzf ${q(remoteArchive)} -C ${q(paths.release)}`)
-    } finally {
-      await ssh(host, `set -e\nrm -f ${q(remoteArchive)}`)
-    }
-  } finally {
-    await rm(temporary, { recursive: true, force: true })
-  }
-})
-
+// The pipeline of this recipe before the merge: build before the lock, nothing to
+// install on the server.
+remove('nextjs:prepare')
+remove('deploy:install')
+remove('deploy:build')
 before('deploy:lock', 'deploy:build')

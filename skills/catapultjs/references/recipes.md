@@ -13,11 +13,11 @@ Full docs: https://catapultjs.com/guide/recipes
 | `recipes/astro` | No (pair with `git` or `rsync`) | Astro, build on the server |
 | `recipes/astro_static` | Uses default SCP; `rsync` optional | Static Astro site, build locally |
 | `recipes/vitepress` | Yes | VitePress site, build locally, upload dist |
-| `recipes/adonisjs_local` | Yes | AdonisJS, build locally, upload artifact |
+| `recipes/adonisjs_local` | Yes | Deprecated: `adonisjs` with `build.location: local` |
 | `recipes/adonisjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | AdonisJS, built on the server, locally or in a container (`build.location`) |
 | `recipes/nestjs` | No (pair with `git` or `rsync`) | NestJS, build on the server |
 | `recipes/nextjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | Next.js, built on the server, or standalone built locally or in a container (`build.location`) |
-| `recipes/nextjs_local` | Yes | Next.js standalone server, build locally, upload dependencies and assets |
+| `recipes/nextjs_local` | Yes | Deprecated: `nextjs` with `build.location: local` |
 | `recipes/nextjs_static` | Uses default SCP; `rsync` optional | Static Next.js export, build locally |
 | `recipes/nuxt` | No (pair with `git` or `rsync`) | Nuxt, build on the server |
 | `recipes/nuxt_static` | Uses default SCP; `rsync` optional | Static Nuxt site, generate locally |
@@ -212,6 +212,8 @@ import '@catapultjs/deploy/recipes/adonisjs'
 ```typescript
 import '@catapultjs/deploy/recipes/adonisjs_local'
 ```
+
+Deprecated: alias of `recipes/adonisjs` with `build: { location: 'local' }` (same pipeline, prints a warning). Prefer `recipes/adonisjs` with `local`, or `container` for native modules.
 
 Local build + artifact upload. Same `ace:*` tasks as `adonisjs`. Copies `package.json`, lockfile, and optionally `pnpm-workspace.yaml`, `.npmrc`, `ecosystem.config.cjs` into the local `build/` before uploading.
 
@@ -456,6 +458,8 @@ Upstream output docs: https://nextjs.org/docs/pages/api-reference/config/next-co
 ```typescript
 import '@catapultjs/deploy/recipes/nextjs_local'
 ```
+
+Deprecated: alias of `recipes/nextjs` with `build: { location: 'local' }` (same pipeline, prints a warning). Prefer `recipes/nextjs` with `local`, or `container` for native modules.
 
 Requires `output: 'standalone'`. Runs the configured package manager's `next build`
 locally before `deploy:lock`, then uploads standalone contents via SCP in

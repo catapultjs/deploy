@@ -131,3 +131,8 @@
   color: var(--vp-c-warning-1);
   background-color: var(--vp-c-warning-soft);
 }
+
+.sidebar-badge.deprecated {
+  color: var(--vp-c-text-2);
+  background-color: var(--vp-c-default-soft);
+}

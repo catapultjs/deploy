@@ -78,7 +78,8 @@ export function nativeBuild(): NativeBuildConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('build must be an object')
   }
-  const location = value.location ?? 'remote'
+  // build_default_location: set by the deprecated *_local recipes, not documented.
+  const location = value.location ?? get<BuildLocation>('build_default_location', 'remote')
   if (!['remote', 'local', 'container'].includes(location)) {
     throw new Error('build.location must be one of: remote, local, container')
   }

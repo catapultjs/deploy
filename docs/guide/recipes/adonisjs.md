@@ -68,3 +68,5 @@ With `local` and `container`, Catapult builds before the lock, copies `package.j
 AdonisJS 7 requires Node.js 24 or later on the server. With `remote`, `node ace` also runs TypeScript files with the type stripping of Node.js: install an official Node.js build, as Debian and Ubuntu packages are built without it (`node -p process.features.typescript` prints `false`).
 
 Before building, in every location, Catapult checks the Node.js version of the server against the `engines.node` requirements of your `package.json` and of `@adonisjs/core` (read from the lockfile): a server too old for the framework stops the deployment, for example `@adonisjs/core requires Node.js >=24.0.0, the server runs 22.22.1`.
+
+`recipes/adonisjs_local` is deprecated: it is `recipes/adonisjs` with `build: { location: 'local' }`.

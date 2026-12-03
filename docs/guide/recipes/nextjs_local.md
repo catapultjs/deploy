@@ -4,6 +4,10 @@ description: Build a Next.js standalone server locally and upload it with Catapu
 
 # `recipes/nextjs_local`
 
+::: warning Deprecated
+`recipes/nextjs_local` is deprecated and will be removed in a future version. Use [`recipes/nextjs`](./nextjs#build-location) with `build: { location: 'local' }`, which behaves the same, or `'container'` to build native modules for the server.
+:::
+
 ```typescript
 import '@catapultjs/deploy/recipes/nextjs_local'
 ```

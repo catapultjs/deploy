@@ -97,4 +97,6 @@ With `local` and `container`, Catapult builds before the lock, copies `.next/sta
 
 Before building, in every location, Catapult checks the Node.js version of the server against the `engines.node` requirements of your `package.json` and of `next` (read from the lockfile), and stops the deployment when the server is too old.
 
+`recipes/nextjs_local` is deprecated: it is `recipes/nextjs` with `build: { location: 'local' }`.
+
 See Next.js' [`output: 'standalone'` documentation](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output) for the upstream standalone output details.
