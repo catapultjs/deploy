@@ -11,7 +11,7 @@ declare module '../../src/types.ts' {
 
 desc('Checks that the application is responding after deployment')
 task('deploy:healthcheck', async ({ host, config, logger }: TaskContext) => {
-  const { url, retries, delayMs = 3_000 } = host.healthcheck ?? {}
+  const { url, retries = 1, delayMs = 3_000 } = host.healthcheck ?? {}
   const verbose = config.verbose ?? 0
 
   if (verbose >= Verbose.NORMAL) logger.step(host.name, `healthcheck ${url}`)

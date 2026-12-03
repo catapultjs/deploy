@@ -92,7 +92,7 @@ branch: { name: 'develop', ask: true }
 | Option     | Type     | Description                                   |
 | ---------- | -------- | --------------------------------------------- |
 | `url?`     | `string` | URL to check after deployment                 |
-| `retries?` | `number` | Number of attempts before failing             |
+| `retries?` | `number` | Number of attempts before failing (default: `1`) |
 | `delayMs?` | `number` | Delay between retries in ms (default: `3000`) |
 
 ```typescript
