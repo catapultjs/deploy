@@ -18,7 +18,7 @@ See the [example Laravel Go project](https://github.com/catapultjs/deploy/tree/m
 
 This recipe deploys a [Laravel Go](https://laravel.com/go) application. Laravel Go compiles to a single binary with its views and migrations built in: Catapult builds it for the platform of the server, delivers it with the frontend assets, runs the migrations and publishes the release. The recipe owns its pipeline: do not combine it with an application recipe.
 
-The binary is built in one of three places, set with `native_build.location`:
+The binary is built in one of three places, set with `build.location`:
 
 | Location    | Where the binary is built                                    | Server needs           |
 | ----------- | ------------------------------------------------------------ | ---------------------- |
@@ -34,7 +34,7 @@ import { after, before, defineConfig, set } from '@catapultjs/deploy'
 import '@catapultjs/deploy/recipes/laravel_go'
 import '@catapultjs/deploy/recipes/systemd'
 
-set('native_build', { location: 'container' })
+set('build', { location: 'container' })
 
 // The recipe chooses no process manager: install and restart the systemd units.
 set('systemd_services', ['myapp-server', 'myapp-worker'])
@@ -120,17 +120,17 @@ Add `/.catapult` to your `.gitignore`: local and container builds write the bina
 
 ## Build locations
 
-**`container`** builds in `golang:1.27-bookworm` for the platform of the server (`--platform linux/arm64` for example), with the Go module and build caches kept in volumes: later builds take a few seconds. Docker or Podman must be installed locally. Catapult refuses an image whose glibc is newer than the server's, which would produce a binary that does not start: use an older image with `native_build.image` (for example `golang:1.27-bullseye`).
+**`container`** builds in `golang:1.27-bookworm` for the platform of the server (`--platform linux/arm64` for example), with the Go module and build caches kept in volumes: later builds take a few seconds. Docker or Podman must be installed locally. Catapult refuses an image whose glibc is newer than the server's, which would produce a binary that does not start: use an older image with `build.image` (for example `golang:1.27-bullseye`).
 
 **`local`** runs `go build` on this machine with `CGO_ENABLED=0 GOOS=linux GOARCH=<server architecture>`: a static binary for the server, from macOS as well. Set `laravel_go_cgo: true` when a dependency requires cgo; cross-compilation then needs a C toolchain for the target, so prefer `container`.
 
-**`remote`** builds in the release on the server, with `GOCACHE` and `GOMODCACHE` kept in `shared/.cache/`. Go, Node.js and npm are required on the server. Compiling needs memory: on a small server, limit the parallelism with `native_build.env`:
+**`remote`** builds in the release on the server, with `GOCACHE` and `GOMODCACHE` kept in `shared/.cache/`. Go, Node.js and npm are required on the server. Compiling needs memory: on a small server, limit the parallelism with `build.env`:
 
 ```typescript
-set('native_build', { location: 'remote', env: { GOFLAGS: '-p=1' } })
+set('build', { location: 'remote', env: { GOFLAGS: '-p=1' } })
 ```
 
-`native_build.env` passes variables to the build in every location, for example `GOPRIVATE` for private modules.
+`build.env` passes variables to the build in every location, for example `GOPRIVATE` for private modules.
 
 Before delivery, Catapult checks that the built file is a Linux binary of the server architecture. A deployment targets one architecture: hosts of different architectures each get their own build.
 
@@ -150,18 +150,18 @@ Run the scheduler every minute with cron or a systemd timer:
 * * * * * cd /srv/myapp/current && ./app schedule:run >> /dev/null 2>&1
 ```
 
-With Inertia SSR, make your `build` script also build the SSR bundle (`vp build && vp build --ssr`), set `INERTIA_SSR=true` and add a unit running `node bootstrap/ssr/app.js`: Node.js is then needed on the server. Catapult delivers `bootstrap/ssr/` when it exists. Reverb runs as another unit (`./app reverb:start`).
+With Inertia SSR, make the `build` script of `package.json` also build the SSR bundle (`vp build && vp build --ssr`), set `INERTIA_SSR=true` and add a unit running `node bootstrap/ssr/app.js`: Node.js is then needed on the server. Catapult delivers `bootstrap/ssr/` when it exists. Reverb runs as another unit (`./app reverb:start`).
 
 ## Configuration
 
 | Key               | Type                                  | Default  | Description                                                       |
 | ----------------- | ------------------------------------- | -------- | ----------------------------------------------------------------- |
-| `native_build`    | `{ location, image?, engine?, env? }` | `remote` | Where and how the binary is built                                 |
+| `build`           | `{ location, image?, engine?, env? }` | `remote` | Where and how the binary is built                                 |
 | `laravel_migrate` | `boolean \| string`                   | `true`   | `false` skips migrations, a host name runs them on that host only |
 | `laravel_assets`  | `boolean`                             | `true`   | Builds the frontend assets                                        |
 | `laravel_go_cgo`  | `boolean`                             | `false`  | Enables cgo for local builds                                      |
 
-`native_build.image` replaces the builder image of `container`, `native_build.engine` forces `docker` or `podman`.
+`build.image` replaces the builder image of `container`, `build.engine` forces `docker` or `podman`.
 
 All keys are available in [JSON configurations](/guide/json-configuration) with `"recipes": ["laravel_go", "systemd"]`.
 

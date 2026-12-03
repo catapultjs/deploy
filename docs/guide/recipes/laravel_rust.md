@@ -32,7 +32,7 @@ import { after, before, defineConfig, set } from '@catapultjs/deploy'
 import '@catapultjs/deploy/recipes/laravel_rust'
 import '@catapultjs/deploy/recipes/systemd'
 
-set('native_build', { location: 'container' })
+set('build', { location: 'container' })
 
 set('systemd_services', ['myapp-server', 'myapp-worker'])
 set('systemd_unit_files', ['deploy/myapp-server.service', 'deploy/myapp-worker.service'])
@@ -65,12 +65,12 @@ Add `/.catapult` to your `.gitignore`.
 
 ## Build locations
 
-**`container`** runs `cargo build --release --locked` in `rust:1.99-bookworm` for the platform of the server. The Cargo registry, git checkouts, build directory and `target/` are kept in volumes, outside your project: your own `target/` is not touched. Catapult refuses an image whose glibc is newer than the server's: pick another image with `native_build.image`.
+**`container`** runs `cargo build --release --locked` in `rust:1.99-bookworm` for the platform of the server. The Cargo registry, git checkouts, build directory and `target/` are kept in volumes, outside your project: your own `target/` is not touched. Catapult refuses an image whose glibc is newer than the server's: pick another image with `build.image`.
 
 **`remote`** builds in the release on the server, with `CARGO_TARGET_DIR` kept in `shared/.cache/cargo-target`. Rust, a C compiler (`build-essential` on Debian and Ubuntu), Node.js and npm are required on the server. On a small server, build with one job:
 
 ```typescript
-set('native_build', { location: 'remote', env: { CARGO_BUILD_JOBS: '1' } })
+set('build', { location: 'remote', env: { CARGO_BUILD_JOBS: '1' } })
 ```
 
 `Cargo.lock` must be committed: builds use `--locked`.
@@ -79,7 +79,7 @@ set('native_build', { location: 'remote', env: { CARGO_BUILD_JOBS: '1' } })
 
 | Key                | Type                                  | Default      | Description                                                       |
 | ------------------ | ------------------------------------- | ------------ | ----------------------------------------------------------------- |
-| `native_build`     | `{ location, image?, engine?, env? }` | `remote`     | Where and how the binary is built                                 |
+| `build`            | `{ location, image?, engine?, env? }` | `remote`     | Where and how the binary is built                                 |
 | `laravel_rust_bin` | `string`                              | `Cargo.toml` | Name of the binary to build and run                               |
 | `laravel_migrate`  | `boolean \| string`                   | `true`       | `false` skips migrations, a host name runs them on that host only |
 | `laravel_assets`   | `boolean`                             | `true`       | Builds the frontend assets                                        |

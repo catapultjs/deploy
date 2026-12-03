@@ -295,7 +295,7 @@
           "oneOf": [{ "type": "boolean" }, { "type": "string", "minLength": 1 }]
         },
         "laravel_rust_bin": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" },
-        "native_build": {
+        "build": {
           "type": "object",
           "properties": {
             "location": { "enum": ["remote", "local", "container"] },

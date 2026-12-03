@@ -35,7 +35,7 @@ test.group('laravel_go — builds', () => {
         deploy: true,
         files: PROJECT,
         setup: sharedEnv(),
-        store: { ...STORE, native_build: { location: 'container', image: 'builder/golang' } },
+        store: { ...STORE, build: { location: 'container', image: 'builder/golang' } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -75,7 +75,7 @@ test.group('laravel_go — builds', () => {
         files: PROJECT,
         setup: sharedEnv(),
         remotes: [{ name: 'web', arch: 'aarch64' }],
-        store: { ...STORE, native_build: { location: 'local', env: { GOFLAGS: '-trimpath' } } },
+        store: { ...STORE, build: { location: 'local', env: { GOFLAGS: '-trimpath' } } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -101,7 +101,7 @@ test.group('laravel_go — builds', () => {
         files: PROJECT,
         setup: sharedEnv(),
         remotes: [{ name: 'web1' }, { name: 'web2' }],
-        store: { ...STORE, native_build: { location: 'remote' }, laravel_migrate: 'web1' },
+        store: { ...STORE, build: { location: 'remote' }, laravel_migrate: 'web1' },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -137,7 +137,7 @@ test.group('laravel_go — builds', () => {
         deploy: true,
         files: { ...PROJECT, 'bootstrap/ssr/app.js': 'export {}\n' },
         setup: sharedEnv(),
-        store: { ...STORE, native_build: { location: 'local' } },
+        store: { ...STORE, build: { location: 'local' } },
       },
       (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -162,7 +162,7 @@ test.group('laravel_go — checks', () => {
       [{ store: { ...STORE, laravel_migrate: 3 }, setup: sharedEnv() }, 'laravel_migrate must be'],
       [
         {
-          store: { ...STORE, native_build: { location: 'local' } },
+          store: { ...STORE, build: { location: 'local' } },
           setup: sharedEnv(),
           env: { FAKE_NPM_FAIL: '1' },
         },

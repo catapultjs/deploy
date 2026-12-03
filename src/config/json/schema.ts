@@ -321,7 +321,7 @@ export const deployJsonSchema: AnySchemaObject = {
         laravel_go_cgo: { type: 'boolean' },
         laravel_migrate: { oneOf: [{ type: 'boolean' }, nonEmptyString] },
         laravel_rust_bin: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$' },
-        native_build: exactObject(
+        build: exactObject(
           {
             location: { enum: ['remote', 'local', 'container'] },
             image: nonEmptyString,

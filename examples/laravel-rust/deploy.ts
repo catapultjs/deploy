@@ -7,7 +7,7 @@ import '@catapultjs/deploy/recipes/systemd'
 // Example: BUILD=remote npx cata deploy
 const location = process.env.BUILD ?? 'container'
 
-set('native_build', {
+set('build', {
   location,
   // On a small server, build with less parallelism to save memory.
   env: location === 'remote' ? { CARGO_BUILD_JOBS: '1' } : {},

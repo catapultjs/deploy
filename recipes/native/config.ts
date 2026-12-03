@@ -74,30 +74,30 @@ export function toolchain(): Toolchain {
 const IMAGE_PATTERN = /^[a-z0-9][a-z0-9._/:@-]*$/
 
 export function nativeBuild(): NativeBuildConfig {
-  const value = get<Partial<NativeBuildConfig> | undefined>('native_build', {})
+  const value = get<Partial<NativeBuildConfig> | undefined>('build', {})
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('native_build must be an object')
+    throw new Error('build must be an object')
   }
   const location = value.location ?? 'remote'
   if (!['remote', 'local', 'container'].includes(location)) {
-    throw new Error('native_build.location must be one of: remote, local, container')
+    throw new Error('build.location must be one of: remote, local, container')
   }
   if (
     value.image !== undefined &&
     (typeof value.image !== 'string' || !IMAGE_PATTERN.test(value.image))
   ) {
-    throw new Error('native_build.image must be an image reference')
+    throw new Error('build.image must be an image reference')
   }
   if (value.engine !== undefined && !ENGINES.includes(value.engine)) {
-    throw new Error(`native_build.engine must be one of: ${ENGINES.join(', ')}`)
+    throw new Error(`build.engine must be one of: ${ENGINES.join(', ')}`)
   }
   const env = value.env ?? {}
   if (!env || typeof env !== 'object' || Array.isArray(env)) {
-    throw new Error('native_build.env must be an object of strings')
+    throw new Error('build.env must be an object of strings')
   }
   for (const [name, item] of Object.entries(env)) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || typeof item !== 'string') {
-      throw new Error(`native_build.env.${name} must be a string with a valid name`)
+      throw new Error(`build.env.${name} must be a string with a valid name`)
     }
   }
   return { location, image: value.image, engine: value.engine, env }

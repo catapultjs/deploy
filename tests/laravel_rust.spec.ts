@@ -35,7 +35,7 @@ test.group('laravel_rust', () => {
         setup: sharedEnv,
         store: {
           laravel_migrate: false,
-          native_build: { location: 'container', image: 'builder/rust' },
+          build: { location: 'container', image: 'builder/rust' },
         },
       },
       async (run) => {
@@ -76,7 +76,7 @@ test.group('laravel_rust', () => {
         files: PROJECT,
         setup: sharedEnv,
         remotes: [{ name: 'web', arch: 'riscv64' }],
-        store: { native_build: { location: 'local' } },
+        store: { build: { location: 'local' } },
       },
       (run) => {
         assert.equal(run.exitCode, 1)
@@ -94,7 +94,7 @@ test.group('laravel_rust', () => {
         deploy: true,
         files: PROJECT,
         setup: sharedEnv,
-        store: { native_build: { location: 'remote', env: { CARGO_BUILD_JOBS: '1' } } },
+        store: { build: { location: 'remote', env: { CARGO_BUILD_JOBS: '1' } } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -129,7 +129,7 @@ test.group('laravel_rust', () => {
         deploy: true,
         files: { ...PROJECT, 'Cargo.toml': '[workspace]\nmembers = []\n' },
         setup: sharedEnv,
-        store: { native_build: { location: 'remote' } },
+        store: { build: { location: 'remote' } },
       },
       (run) => {
         assert.equal(run.exitCode, 1)

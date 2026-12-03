@@ -39,7 +39,7 @@ test.group('native — builds', () => {
         tasks: TASKS,
         files: FILES,
         remotes: [{ name: 'web1' }, { name: 'web2' }],
-        store: { native_build: { location: 'container' } },
+        store: { build: { location: 'container' } },
       },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
@@ -69,7 +69,7 @@ test.group('native — builds', () => {
         tasks: TASKS,
         files: FILES,
         remotes: [{ name: 'web', arch: 'aarch64' }],
-        store: { native_build: { location: 'local' } },
+        store: { build: { location: 'local' } },
         env: { MYTOOL_CROSS: '1' },
       },
       async (run) => {
@@ -86,7 +86,7 @@ test.group('native — builds', () => {
 
   test('builds on the server with caches kept in shared/', async ({ assert }) => {
     await scenario(
-      { recipe: RECIPE, tasks: TASKS, store: { native_build: { location: 'remote' } } },
+      { recipe: RECIPE, tasks: TASKS, store: { build: { location: 'remote' } } },
       async (run) => {
         assert.equal(run.exitCode, 0, run.stderr)
         const [build] = builds(run)
@@ -106,14 +106,14 @@ test.group('native — checks', () => {
     const cases: [Parameters<typeof scenario>[0], string][] = [
       [
         {
-          store: { native_build: { location: 'local' } },
+          store: { build: { location: 'local' } },
           remotes: [{ name: 'web', arch: 'riscv64' }],
         },
         'mytool cannot build linux/riscv64 binaries on this machine',
       ],
       [
         {
-          store: { native_build: { location: 'container' } },
+          store: { build: { location: 'container' } },
           env: {
             FAKE_IMAGE_LDD: 'ldd (Debian GLIBC 2.41-12) 2.41',
             FAKE_LDD: 'ldd (Debian GLIBC 2.36-9) 2.36',
@@ -123,24 +123,24 @@ test.group('native — checks', () => {
       ],
       [
         {
-          store: { native_build: { location: 'container' } },
+          store: { build: { location: 'container' } },
           env: { FAKE_LDD: 'musl libc (x86_64)' },
         },
         'the server uses musl libc',
       ],
       [
-        { store: { native_build: { location: 'container' } }, env: { MYTOOL_WRONG: '1' } },
+        { store: { build: { location: 'container' } }, env: { MYTOOL_WRONG: '1' } },
         'is a linux/arm64 binary but the server runs linux/amd64',
       ],
       [
-        { store: { native_build: { location: 'container' } }, env: { MYTOOL_FAIL: '1' } },
+        { store: { build: { location: 'container' } }, env: { MYTOOL_FAIL: '1' } },
         'error: cannot find package',
       ],
       [
-        { store: { native_build: { location: 'remote' } }, env: { MYTOOL_MISSING: '1' } },
+        { store: { build: { location: 'remote' } }, env: { MYTOOL_MISSING: '1' } },
         'mytool is not installed on the server',
       ],
-      [{ store: { native_build: { location: 'cloud' } } }, 'native_build.location must be one of'],
+      [{ store: { build: { location: 'cloud' } } }, 'build.location must be one of'],
     ]
     for (const [options, message] of cases) {
       await scenario({ recipe: RECIPE, tasks: TASKS, files: FILES, ...options }, (run) => {

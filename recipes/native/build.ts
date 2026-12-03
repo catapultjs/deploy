@@ -47,11 +47,11 @@ function libcError(
   target: Target
 ) {
   if (target.libc === 'musl' && built.libc === 'gnu') {
-    return `[${host.name}] the server uses musl libc but ${where} links against glibc: use a musl builder image (native_build.image)`
+    return `[${host.name}] the server uses musl libc but ${where} links against glibc: use a musl builder image (build.image)`
   }
   if (target.libc === 'gnu' && built.libc === 'gnu' && built.glibc && target.glibc) {
     if (compareVersions(built.glibc, target.glibc) > 0) {
-      return `[${host.name}] ${where} uses glibc ${built.glibc} but the server has ${target.glibc}: the binary would not start. Use an older builder image (native_build.image)`
+      return `[${host.name}] ${where} uses glibc ${built.glibc} but the server has ${target.glibc}: the binary would not start. Use an older builder image (build.image)`
     }
   }
   return null
@@ -80,7 +80,7 @@ export function assertLocalBuild(tool: Toolchain, host: Host, target: Target): v
   const local = localPlatform()
   if (local !== target.platform && !tool.crossCompiles) {
     throw new Error(
-      `[${host.name}] ${tool.name} cannot build ${target.platform} binaries on this machine (${local ?? process.platform}): use native_build.location "container" or "remote"`
+      `[${host.name}] ${tool.name} cannot build ${target.platform} binaries on this machine (${local ?? process.platform}): use build.location "container" or "remote"`
     )
   }
 }
