@@ -40,7 +40,7 @@ export default defineConfig({
 | `hosts`           | `Host[]`         | List of servers to deploy to                                                                                                                                                               |
 | `keepReleases?`   | `number`         | Newest releases to keep (default: `5`), plus protected `current` and `previous` targets                                                                                                                                                  |
 | `repository?`     | `string`         | Git repository URL (auto-detected from origin)                                                                                                                                             |
-| `packageManager?` | `PackageManager` | Package manager used by `pm()`, `pmInstall()`, `pmInstallProd()` (auto-detected from lock files, defaults to `PackageManager.NPM`)                                                         |
+| `packageManager?` | `PackageManager` | Package manager used by `pm()`, `pmInstall()`, `pmInstallProd()`, `pmExec()` (auto-detected from lock files, defaults to `PackageManager.NPM`)                                                         |
 | `hooks?`          | `Hooks`          | Lifecycle hooks (`beforeDeploy`, `afterDeploy`, …)                                                                                                                                         |
 | `verbose?`        | `Verbose`        | Verbosity level: `Verbose.SILENT` nothing, `Verbose.NORMAL` shows task progress, `Verbose.TRACE` also prints SSH commands, `Verbose.DEBUG` also streams stdout (default: `Verbose.TRACE`) |
 
@@ -582,6 +582,41 @@ Returns the production-only install command for the current package manager.
 
 ```typescript
 run(pmInstallProd())
+```
+
+---
+
+### `pmExec(command)`
+
+Returns the command that runs a binary of the project dependencies with the current package manager.
+
+| `packageManager` | Command                 |
+| ---------------- | ----------------------- |
+| `npm`            | `npm exec -- <command>` |
+| `pnpm`           | `pnpm exec <command>`   |
+| `yarn`           | `yarn exec <command>`   |
+| `bun`            | `bun x <command>`       |
+
+```typescript
+run(pmExec('next build'))
+```
+
+---
+
+### `pmCommands(manager, binary?)`
+
+Returns the commands of a given package manager: `install`, `installProd` and `exec(command)`, the same as `pmInstall()`, `pmInstallProd()` and `pmExec()`. Unlike them, it does not read the configuration: use it to build a command that runs elsewhere than on the server, for example in a container.
+
+| Parameter | Type             | Description                                                                                              |
+| --------- | ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `manager` | `PackageManager` | Package manager (`npm`, `pnpm`, `yarn`, `bun`)                                                           |
+| `binary?` | `string`         | Binary in the commands, defaults to `manager`. `pmInstall()` and others pass `pm()`, which applies `bin` |
+
+```typescript
+const { install, exec } = pmCommands('pnpm')
+await local(
+  `docker run --rm -v "$PWD:/app" -w /app node:24 sh -c "corepack enable && ${install} && ${exec('vite build')}"`
+)
 ```
 
 ---
