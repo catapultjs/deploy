@@ -20,11 +20,12 @@ import {
   local,
   upload,
   pmExec,
+  pmCommands,
 } from '../index.ts'
 import type { Host, Paths } from '../src/types.ts'
 import { q, ssh } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { nodeContainerBuild, packageCommands } from './node/container.ts'
+import { nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -105,7 +106,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
   const app = relative(process.cwd(), resolve(get<string>('nextjs_path', ''))) || '.'
   if (app.startsWith('..'))
     throw new Error('nextjs_path must be inside the project to build in a container')
-  const commands = packageCommands(ctx.config.packageManager)
+  const commands = pmCommands(ctx.config.packageManager ?? 'npm')
   const out = await nodeContainerBuild({
     host: ctx.host,
     logger: ctx.logger,

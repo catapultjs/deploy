@@ -2,7 +2,7 @@ import { test } from '@japa/runner'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { packageCommands } from '../recipes/node/container.ts'
+import { pmCommands } from '../src/package_manager.ts'
 import { satisfies } from '../recipes/node/engines.ts'
 import { type Run, R1, scenario } from './helpers/oci_harness.ts'
 
@@ -218,10 +218,10 @@ test.group('node — version requirements', () => {
 
 test.group('node — package managers', () => {
   test('builds install and exec commands for each package manager', ({ assert }) => {
-    assert.equal(packageCommands('npm').install, 'npm ci')
-    assert.equal(packageCommands('npm').exec('next build'), 'npm exec -- next build')
-    assert.equal(packageCommands('pnpm').installProd, 'pnpm install --frozen-lockfile --prod')
-    assert.equal(packageCommands('yarn').exec('next build'), 'yarn exec next build')
-    assert.equal(packageCommands('bun').exec('next build'), 'bun x next build')
+    assert.equal(pmCommands('npm').install, 'npm ci')
+    assert.equal(pmCommands('npm').exec('next build'), 'npm exec -- next build')
+    assert.equal(pmCommands('pnpm').installProd, 'pnpm install --frozen-lockfile --prod')
+    assert.equal(pmCommands('yarn').exec('next build'), 'yarn exec next build')
+    assert.equal(pmCommands('bun').exec('next build'), 'bun x next build')
   })
 })

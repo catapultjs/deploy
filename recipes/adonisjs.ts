@@ -14,11 +14,12 @@ import {
   local,
   upload,
   pmInstallProd,
+  pmCommands,
   linkSharedPaths,
 } from '../index.ts'
 import { getPackageLockFileName, q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { nodeContainerBuild, packageCommands } from './node/container.ts'
+import { nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -124,7 +125,7 @@ async function buildInContainer(ctx: TaskContext): Promise<string> {
   if (app.startsWith('..')) {
     throw new Error('adonisjs_path must be inside the project to build in a container')
   }
-  const commands = packageCommands(ctx.config.packageManager)
+  const commands = pmCommands(ctx.config.packageManager ?? 'npm')
   const out = await nodeContainerBuild({
     host: ctx.host,
     logger: ctx.logger,

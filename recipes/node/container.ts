@@ -11,42 +11,6 @@ import { runInBuilder } from '../native/build.ts'
 import { targetOf } from '../native/target.ts'
 import { serverNodeVersion } from './engines.ts'
 
-export interface PackageCommands {
-  install: string
-  installProd: string
-  exec(command: string): string
-}
-
-/** Commands of a package manager, run as is in the builder image. */
-export function packageCommands(manager = 'npm'): PackageCommands {
-  switch (manager) {
-    case 'pnpm':
-      return {
-        install: 'pnpm install --frozen-lockfile',
-        installProd: 'pnpm install --frozen-lockfile --prod',
-        exec: (command) => `pnpm exec ${command}`,
-      }
-    case 'yarn':
-      return {
-        install: 'yarn install --frozen-lockfile',
-        installProd: 'yarn install --frozen-lockfile --production',
-        exec: (command) => `yarn exec ${command}`,
-      }
-    case 'bun':
-      return {
-        install: 'bun install --frozen-lockfile',
-        installProd: 'bun install --frozen-lockfile --production',
-        exec: (command) => `bun x ${command}`,
-      }
-    default:
-      return {
-        install: 'npm ci',
-        installProd: 'npm ci --omit=dev',
-        exec: (command) => `npm exec -- ${command}`,
-      }
-  }
-}
-
 /** Major version of Node.js on the server: native modules are built for it. */
 export async function nodeMajor(host: Host): Promise<string> {
   const version = await serverNodeVersion(host)
