@@ -8,8 +8,8 @@ outline: deep
 ## Prerequisites
 
 - Node.js 24 or newer on the machine running Catapult, plus the package manager used by your project
-- Local OpenSSH tools (`ssh` and `scp`), with SSH access to a server where the deploy user can write to `deployPath`
-- A remote Bash shell and the Unix tools used by the selected recipes. The Git recipe needs Git; rsync needs rsync on both machines
+- Local OpenSSH tools (`ssh` and `scp`) and `tar`, with SSH access to a server where the deploy user can write to `deployPath`
+- A remote Bash shell, `tar` with gzip support, and the Unix tools used by the selected recipes. The Git recipe needs Git; rsync needs rsync on both machines
 - For server applications, a compatible Node.js runtime and a configured process manager such as PM2 or systemd. Static sites need a web server instead
 
 Install your project dependencies locally before using a local-build recipe. See [Recipes](/guide/recipes/) to choose where the build runs and how files are transferred.

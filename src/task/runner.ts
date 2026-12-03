@@ -1,9 +1,11 @@
 import type { Host, Config, Paths } from '../types.ts'
 import { Verbose } from '../enums.ts'
 import { ssh, scpArgs, scpTarget } from '../utils.ts'
+import { uploadDirectory } from '../transfer.ts'
 import { $ } from 'execa'
 import { logger, type CatapultLogger } from '../logger.ts'
 import { posix } from 'node:path'
+import { stat } from 'node:fs/promises'
 
 export interface TaskContext {
   readonly host: Host
@@ -71,16 +73,22 @@ export class TaskRunner {
   async upload(localPath: string, remotePath: string): Promise<void> {
     await this.flush()
     if (!this.#ctx) throw new Error('upload() must be called inside a task')
-    const args = ['-r', ...scpArgs(this.#ctx.host)]
     const expanded = this.resolve(remotePath)
     const resolved = posix.isAbsolute(expanded)
       ? expanded
       : posix.join(this.#ctx.host.deployPath, expanded)
-    const target = `${scpTarget(this.#ctx.host)}:${resolved}`
-
     const verbose = this.#ctx.config.verbose ?? Verbose.SILENT
-    if (verbose >= Verbose.TRACE) logger.cmd(`scp ${localPath} ${target}`)
 
+    // A missing path goes to scp, which reports it as before.
+    const stats = await stat(localPath).catch(() => null)
+    if (stats?.isDirectory()) {
+      await uploadDirectory(this.#ctx.host, localPath, resolved, verbose >= Verbose.TRACE)
+      return
+    }
+
+    const args = ['-r', ...scpArgs(this.#ctx.host)]
+    const target = `${scpTarget(this.#ctx.host)}:${resolved}`
+    if (verbose >= Verbose.TRACE) logger.cmd(`scp ${localPath} ${target}`)
     await $`scp ${args} ${localPath} ${target}`
   }
 

@@ -35,9 +35,17 @@ async function build(
       `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(join(directory, 'build.json'))}, JSON.stringify({cwd: process.cwd(), args: process.argv.slice(2)})); process.exit(${options.fail ? 1 : 0})`,
       { mode: 0o755 }
     )
+    // ssh receiving the tar stream: records the remote script and extracts the files.
     await writeFile(
-      join(directory, 'bin/scp'),
-      `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(join(directory, 'upload.json'))}, JSON.stringify(process.argv.slice(2)))`,
+      join(directory, 'bin/ssh'),
+      `#!${process.execPath}
+const fs = require('node:fs')
+const script = Buffer.from(process.argv.at(-1).match(/echo ([A-Za-z0-9+/=]+)\\|/)[1], 'base64').toString()
+const received = ${JSON.stringify(join(directory, 'received'))}
+fs.mkdirSync(received, { recursive: true })
+fs.writeFileSync(${JSON.stringify(join(directory, 'upload.json'))}, JSON.stringify({ target: process.argv.at(-2), script }))
+const result = require('node:child_process').spawnSync('tar', ['-xzf', '-', '-C', received], { stdio: 'inherit' })
+process.exit(result.status ?? 1)`,
       { mode: 0o755 }
     )
     const result = await execa(
@@ -70,6 +78,13 @@ async function build(
       cwd,
       output,
       upload: JSON.parse(await readFile(join(directory, 'upload.json'), 'utf8')),
+      received: {
+        server: await readFile(join(directory, 'received/server.js'), 'utf8').catch(() => null),
+        dependency: await readFile(
+          join(directory, 'received/node_modules/example/index.js'),
+          'utf8'
+        ).catch(() => null),
+      },
       static: await readFile(join(runtime, '.next/static/chunk.js'), 'utf8'),
       public:
         options.public === false
@@ -92,11 +107,12 @@ test.group('Next.js local recipe', () => {
     assert.equal(value.static, 'static asset')
     assert.equal(value.public, 'favicon')
     assert.equal(value.dependency, 'runtime dependency')
-    assert.deepEqual(value.upload, [
-      '-r',
-      `${value.output}/.`,
-      'deploy@example.test:/srv/app/releases/test',
-    ])
+    // The standalone contents fill the release, as one tar stream.
+    assert.equal(value.upload.target, 'deploy@example.test')
+    assert.include(value.upload.script, "target='/srv/app/releases/test'")
+    assert.notInclude(value.upload.script, 'if [ -d')
+    assert.equal(value.received?.server, 'standalone server')
+    assert.equal(value.received?.dependency, 'runtime dependency')
     assert.include(value.result.stdout, 'deploy:build","deploy:lock')
     assert.notInclude(value.result.stdout, 'deploy:install')
   })

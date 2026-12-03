@@ -258,12 +258,20 @@ Must be called inside an `async` task callback.
 
 ### `upload(localPath, remotePath)`
 
-Uploads a local file or directory to the remote server via SCP. Flushes any queued `run()` commands first.
+Uploads a local file or directory to the remote server. Flushes any queued `run()` commands first.
 Supports [template variables](#template-variables) in `remotePath`. If `remotePath` is relative, it is resolved against `host.deployPath`.
+
+A file is sent with SCP. A directory is sent as one compressed tar stream over SSH, much faster than SCP for many small files such as `node_modules`, and symbolic links stay links. Destinations follow `scp -r`:
+
+| `localPath` | Result                                                                          |
+| ----------- | ------------------------------------------------------------------------------- |
+| `dist/.`    | The contents of `dist` go into `remotePath`, created if missing                 |
+| `dist`      | `remotePath/dist` when `remotePath` is an existing directory, else `remotePath` |
 
 ```typescript
 task('my:task', async () => {
   await upload('./dist/app.zip', '{{release_path}}/app.zip')
+  await upload('./dist/.', '{{release_path}}')
 })
 ```
 
