@@ -182,7 +182,7 @@ hosts: [
 
 If your recipe could be useful to others, you're welcome to contribute it to the project.
 
-Open a pull request on [GitHub](https://github.com/catapultjs/deploy) and add your recipe file to the `contrib/` directory.
+Open a pull request on [GitHub](https://github.com/catapultjs/deploy) that adds your recipe to the `recipes/` directory, with its tests in `tests/` and a documentation page in `docs/guide/recipes/`.
 
 ## TypeScript: extending `TaskRegistry`
 

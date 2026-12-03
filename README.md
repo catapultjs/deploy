@@ -118,7 +118,7 @@ npx skills add catapultjs/deploy
 
 ## Contributing a recipe
 
-If you've written a recipe that could be useful to others, open a pull request and add it to the [`contrib/`](https://github.com/catapultjs/deploy/tree/main/contrib) directory.
+If you've written a recipe that could be useful to others, open a pull request that adds it to the [`recipes/`](https://github.com/catapultjs/deploy/tree/main/recipes) directory, with its tests and a documentation page in `docs/guide/recipes/`.
 
 ## Inspiration
 
