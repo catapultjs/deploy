@@ -1,4 +1,6 @@
 import type {} from '../src/types.ts'
+import { existsSync } from 'node:fs'
+import { copyFile, mkdir } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import {
   type TaskContext,
@@ -101,18 +103,16 @@ async function buildLocally(): Promise<string> {
 
   await local('node ace build', { cwd })
 
+  // Node.js copies rather than cp: the local shell may be cmd.exe on Windows.
+  const build = resolve(cwd, 'build')
   const lockFile = await getPackageLockFileName(cwd)
-  await local('cp package.json ./build', { cwd })
-
-  if (lockFile) {
-    await local(`cp ${lockFile} ./build`, { cwd })
+  const optional = ['pnpm-workspace.yaml', '.npmrc', 'ecosystem.config.cjs']
+  await copyFile(resolve(cwd, 'package.json'), join(build, 'package.json'))
+  for (const file of [...(lockFile ? [lockFile] : []), ...optional]) {
+    if (existsSync(resolve(cwd, file))) await copyFile(resolve(cwd, file), join(build, file))
   }
-
-  await local('if [ -f pnpm-workspace.yaml ]; then cp pnpm-workspace.yaml ./build; fi', { cwd })
-  await local('if [ -f .npmrc ]; then cp .npmrc ./build; fi', { cwd })
-  await local('if [ -f ecosystem.config.cjs ]; then cp ecosystem.config.cjs ./build; fi', { cwd })
-  await local('mkdir -p ./build/tmp', { cwd })
-  return resolve(cwd, 'build')
+  await mkdir(join(build, 'tmp'), { recursive: true })
+  return build
 }
 
 /**
