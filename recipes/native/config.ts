@@ -14,6 +14,8 @@ export interface NativeBuildConfig {
   image?: string
   /** Local engine for `container`; detected when absent. */
   engine?: Engine
+  /** Extra environment of the build, e.g. GOFLAGS=-p=1 on a server short of memory. */
+  env?: Record<string, string>
 }
 
 /** Platform a binary is built for, as seen on the server. */
@@ -89,10 +91,19 @@ export function nativeBuild(): NativeBuildConfig {
   if (value.engine !== undefined && !ENGINES.includes(value.engine)) {
     throw new Error(`native_build.engine must be one of: ${ENGINES.join(', ')}`)
   }
-  return { location, image: value.image, engine: value.engine }
+  const env = value.env ?? {}
+  if (!env || typeof env !== 'object' || Array.isArray(env)) {
+    throw new Error('native_build.env must be an object of strings')
+  }
+  for (const [name, item] of Object.entries(env)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || typeof item !== 'string') {
+      throw new Error(`native_build.env.${name} must be a string with a valid name`)
+    }
+  }
+  return { location, image: value.image, engine: value.engine, env }
 }
 
 /** Directory of the local build outputs, one per platform. */
 export function outputDir(root: string, platform: string): string {
-  return `${root}/.catapult-build/${platform.replaceAll('/', '-')}`
+  return `${root}/.catapult/build/${platform.replaceAll('/', '-')}`
 }

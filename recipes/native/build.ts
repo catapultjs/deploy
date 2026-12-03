@@ -89,7 +89,8 @@ async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild
     if (message) throw new Error(message)
   }
   const out = outputDir(root, request.target.platform)
-  const { command, env } = tool.build(request.target, 'local')
+  const { command, env: toolEnv } = tool.build(request.target, 'local')
+  const env = { ...toolEnv, ...nativeBuild().env }
   step(request, `build ${tool.binary} (${request.target.platform}) locally`)
   if (request.verbose >= Verbose.TRACE) request.logger.cmd(command)
   await execa('mkdir', ['-p', out])
@@ -139,7 +140,8 @@ async function buildContainer(tool: Toolchain, request: Request): Promise<LocalB
 
   const out = outputDir(root, platform)
   const inside = outputDir(CONTAINER_ROOT, platform)
-  const { command, env } = tool.build(request.target, 'container')
+  const { command, env: toolEnv } = tool.build(request.target, 'container')
+  const env = { ...toolEnv, ...config.env }
   const args = [
     'run',
     '--rm',
@@ -201,7 +203,8 @@ export async function buildRemote(
   paths: { release: string; shared: string }
 ): Promise<void> {
   const tool = toolchain()
-  const { command, env } = tool.build(request.target, 'remote')
+  const { command, env: toolEnv } = tool.build(request.target, 'remote')
+  const env = { ...toolEnv, ...nativeBuild().env }
   const caches = Object.fromEntries(
     Object.entries(tool.remoteCaches).map(([name, dir]) => [name, `${paths.shared}/.cache/${dir}`])
   )

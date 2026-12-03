@@ -77,7 +77,7 @@ test.group('native — builds', () => {
         const [build] = builds(run)
         assert.equal(build.side, 'local')
         assert.equal(build.arch, 'aarch64')
-        assert.match(build.out ?? '', /\.catapult-build\/linux-arm64$/)
+        assert.match(build.out ?? '', /\.catapult\/build\/linux-arm64$/)
         const binary = await delivered(run)
         assert.equal(binary.platform, 'linux/arm64')
       }

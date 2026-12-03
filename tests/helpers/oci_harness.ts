@@ -335,6 +335,43 @@ fs.mkdirSync(process.env.CATAPULT_OUT, { recursive: true })
 fs.writeFileSync(process.env.CATAPULT_OUT + '/app', header, { mode: 0o755 })
 `
 
+// Fake Go toolchain. Locally (or in a builder image) it writes an ELF header for
+// GOARCH, else for the architecture it runs on; on a server it writes a script that
+// logs how the application binary is called (migrations).
+const GO = `#!${process.execPath}
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+const side = process.env.OCI_SIDE || 'local'
+const env = { GOOS: process.env.GOOS, GOARCH: process.env.GOARCH, CGO_ENABLED: process.env.CGO_ENABLED, GOCACHE: process.env.GOCACHE, GOFLAGS: process.env.GOFLAGS }
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side, bin: 'go', args, cwd: process.cwd(), env }) + '\\n')
+if (args[0] === 'version') process.exit(0)
+const out = args[args.indexOf('-o') + 1]
+fs.mkdirSync(require('node:path').dirname(out), { recursive: true })
+if (side.startsWith('remote')) {
+  fs.writeFileSync(out, '#!/bin/sh\\nprintf \\'{"side":"%s","bin":"app","args":["%s"],"cwd":"%s"}\\\\n\\' "$OCI_SIDE" "$*" "$PWD" >> "$OCI_LOG"\\n', { mode: 0o755 })
+} else {
+  const arch = { amd64: 'x86_64', arm64: 'aarch64' }[process.env.GOARCH] || process.env.FAKE_ARCH || 'x86_64'
+  const header = Buffer.alloc(64)
+  header.writeUInt32BE(0x7f454c46, 0)
+  header[4] = 2
+  header[5] = 1
+  header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
+  fs.writeFileSync(out, header, { mode: 0o755 })
+}
+`
+
+// Fake npm: "run build" writes public/build/manifest.json.
+const NPM = `#!${process.execPath}
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'npm', args, cwd: process.cwd() }) + '\\n')
+if (process.env.FAKE_NPM_FAIL && args[0] === 'run') { process.stderr.write('vite: build failed\\n'); process.exit(1) }
+if (args[0] === 'run' && args[1] === 'build') {
+  fs.mkdirSync('public/build', { recursive: true })
+  fs.writeFileSync('public/build/manifest.json', '{}')
+}
+`
+
 const SCP = `#!${process.execPath}
 const args = process.argv.slice(2)
 require('node:fs').cpSync(args.at(-2), args.at(-1).replace(/^[^:]+:/, ''), { recursive: true })
@@ -420,6 +457,8 @@ switch (cmd) {
     console.log(blocks.join('\\n\\n'))
     break
   }
+  case 'is-active':
+    process.exit(process.env.FAKE_UNIT_INACTIVE ? 3 : 0)
   case 'status': console.log(units.map((unit) => '● ' + unit).join('\\n')); break
   default: process.exit(1)
 }
@@ -546,6 +585,8 @@ async function runOci(options: Scenario) {
       stat: '#!/bin/sh\necho "${FAKE_CGROUP:-cgroup2fs}"\n',
       ldd: '#!/bin/sh\necho "${FAKE_LDD:-ldd (Debian GLIBC 2.36-9) 2.36}"\n',
       mytool: MYTOOL,
+      go: GO,
+      npm: NPM,
     }
     for (const [name, script] of Object.entries(scripts)) {
       await writeFile(join(shared, name), script, { mode: 0o755 })
