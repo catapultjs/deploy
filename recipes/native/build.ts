@@ -75,14 +75,20 @@ function step(request: Request, message: string) {
   if (request.verbose >= Verbose.NORMAL) request.logger.step(request.host.name, message)
 }
 
+/** Refuses a local build that cannot produce a binary for the server platform. */
+export function assertLocalBuild(tool: Toolchain, host: Host, target: Target): void {
+  const local = localPlatform()
+  if (local !== target.platform && !tool.crossCompiles) {
+    throw new Error(
+      `[${host.name}] ${tool.name} cannot build ${target.platform} binaries on this machine (${local ?? process.platform}): use native_build.location "container" or "remote"`
+    )
+  }
+}
+
 async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild> {
   const root = process.cwd()
   const local = localPlatform()
-  if (local !== request.target.platform && !tool.crossCompiles) {
-    throw new Error(
-      `[${request.host.name}] ${tool.name} cannot build ${request.target.platform} binaries on this machine (${local ?? process.platform}): use native_build.location "container" or "remote"`
-    )
-  }
+  assertLocalBuild(tool, request.host, request.target)
   if (local === request.target.platform) {
     const ldd = await execa('sh', ['-c', 'ldd --version 2>&1 | head -n 1'], { reject: false })
     const message = libcError(request.host, 'this machine', parseLibc(ldd.stdout), request.target)

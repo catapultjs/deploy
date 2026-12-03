@@ -19,19 +19,21 @@ export function cleanOutput(output: string): string {
 }
 
 /**
- * Last lines a failed command printed, stdout then stderr, without Compose progress
- * lines: one-off commands such as migrations often report their error on stdout.
+ * What a failed command printed, stdout then stderr, without Compose progress lines:
+ * one-off commands such as migrations often report their error on stdout. A long
+ * output keeps its first and last lines.
  */
 export function failureOutput(error: unknown): string {
   const { stdout, stderr } = error as { stdout?: unknown; stderr?: unknown }
-  return [stdout, stderr]
+  const lines = [stdout, stderr]
     .map((stream) => cleanOutput(typeof stream === 'string' ? stream : ''))
     .join('\n')
     .split('\n')
     .map((line) => line.trimEnd())
     .filter((line) => line.trim() && !PROGRESS_LINE.test(line.trim()))
-    .slice(-FAILURE_LINES)
-    .join('\n')
+  if (lines.length <= FAILURE_LINES) return lines.join('\n')
+  // Keep both ends: some tools (npm) print the cause first and their usage last.
+  return [...lines.slice(0, 8), '...', ...lines.slice(-(FAILURE_LINES - 8))].join('\n')
 }
 
 /** Exit code of a failed subprocess, when known. */

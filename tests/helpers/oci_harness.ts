@@ -236,8 +236,14 @@ switch (cmd) {
       for (let j = 0; j < rest.length; j++) if (rest[j] === '-v') mounts.push(rest[j + 1])
       const root = mounts.map((mount) => mount.split(':')).find(([, target]) => target === '/src')[0]
       const env = { ...process.env, FAKE_ARCH: { 'linux/amd64': 'x86_64', 'linux/arm64': 'aarch64' }[opts['--platform']] || 'x86_64' }
-      for (let j = 0; j < rest.length; j++) if (rest[j] === '-e') { const [k, ...v] = rest[j + 1].split('='); env[k] = v.join('=').replaceAll('/src', root) }
-      const result = require('node:child_process').spawnSync('bash', ['-c', command.replaceAll('/src', root)], { cwd: root, env, stdio: 'inherit' })
+      // Named volumes become directories of the state; /src is the project.
+      const paths = [['/src', root]]
+      for (const [source, target] of mounts.map((mount) => mount.split(':'))) {
+        if (!source.includes('/')) paths.push([target, path.join(process.env.OCI_STATE, 'volumes', source)])
+      }
+      const local = (value) => paths.reduce((text, [from, to]) => text.replaceAll(from, to), value)
+      for (let j = 0; j < rest.length; j++) if (rest[j] === '-e') { const [k, ...v] = rest[j + 1].split('='); env[k] = local(v.join('=')) }
+      const result = require('node:child_process').spawnSync('bash', ['-c', local(command)], { cwd: root, env, stdio: 'inherit' })
       process.exit(result.status ?? 1)
     }
     if (!state.images[rest[i]]) fail('no such image ' + rest[i])
@@ -356,6 +362,30 @@ if (side.startsWith('remote')) {
   header[4] = 2
   header[5] = 1
   header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
+  fs.writeFileSync(out, header, { mode: 0o755 })
+}
+`
+
+// Fake Cargo: "build" writes target/release/<package name> (or CARGO_TARGET_DIR), an
+// ELF header locally or in a builder image, a logging script on a server.
+const CARGO = `#!${process.execPath}
+const fs = require('node:fs')
+const path = require('node:path')
+const args = process.argv.slice(2)
+const side = process.env.OCI_SIDE || 'local'
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side, bin: 'cargo', args, cwd: process.cwd(), env: { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS } }) + '\\n')
+if (args[0] === '--version') process.exit(0)
+const name = /name\\s*=\\s*"([^"]+)"/.exec(fs.readFileSync('Cargo.toml', 'utf8'))[1]
+const out = path.join(process.env.CARGO_TARGET_DIR || 'target', 'release', name)
+fs.mkdirSync(path.dirname(out), { recursive: true })
+if (side.startsWith('remote')) {
+  fs.writeFileSync(out, '#!/bin/sh\\nprintf \\'{"side":"%s","bin":"app","args":["%s"],"cwd":"%s"}\\\\n\\' "$OCI_SIDE" "$*" "$PWD" >> "$OCI_LOG"\\n', { mode: 0o755 })
+} else {
+  const header = Buffer.alloc(64)
+  header.writeUInt32BE(0x7f454c46, 0)
+  header[4] = 2
+  header[5] = 1
+  header.writeUInt16LE(process.env.FAKE_ARCH === 'aarch64' ? 0xb7 : 0x3e, 18)
   fs.writeFileSync(out, header, { mode: 0o755 })
 }
 `
@@ -586,6 +616,7 @@ async function runOci(options: Scenario) {
       ldd: '#!/bin/sh\necho "${FAKE_LDD:-ldd (Debian GLIBC 2.36-9) 2.36}"\n',
       mytool: MYTOOL,
       go: GO,
+      cargo: CARGO,
       npm: NPM,
     }
     for (const [name, script] of Object.entries(scripts)) {

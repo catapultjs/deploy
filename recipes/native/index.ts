@@ -10,7 +10,7 @@ import { Verbose } from '../../src/enums.ts'
 import { ssh } from '../../src/utils.ts'
 import { localEngine } from '../oci/engine.ts'
 import { nativeBuild, toolchain } from './config.ts'
-import { type LocalBuild, buildOnce, buildRemote } from './build.ts'
+import { type LocalBuild, assertLocalBuild, buildOnce, buildRemote } from './build.ts'
 import { targetOf } from './target.ts'
 import { upload } from './upload.ts'
 
@@ -41,6 +41,8 @@ task('native:check', async ({ host, config, logger }: TaskContext) => {
       )
     }
   } else if (location === 'local') {
+    // Before the assets and the build: fail fast when the binary could not run.
+    assertLocalBuild(tool, host, target)
     const result = await execa('sh', ['-c', tool.check], { reject: false })
     if (result.exitCode !== 0)
       throw new Error(`${tool.name} is not installed on this machine (\`${tool.check}\` failed)`)
