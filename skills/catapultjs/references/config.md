@@ -27,7 +27,7 @@ Use project inspection first:
 Ask a compact set of questions for missing values:
 
 1. Which environment and server? Need host name, SSH target (`user@host`), and absolute `deployPath`.
-2. How should code reach the server? Use default SCP when uploading `source_path` is enough; choose `git` when the server can access the repository; choose `rsync` when rsync-based sync/delete behavior is preferred.
+2. How should code reach the server? Use the default core upload when uploading `source_path` is enough; choose `git` when the server can access the repository; choose `rsync` when rsync-based sync/delete behavior is preferred.
 3. Which branch or source path should deploy?
 4. Should PM2 be configured? If yes, confirm app name, start entry, port, and whether to create `ecosystem.config.cjs`.
 5. Is there a healthcheck URL and any extra shared files or directories?
@@ -112,7 +112,7 @@ A task is either an array of steps or `{ "description": "...", "steps": [...] }`
 
 - `{ "cd": "..." }` and `{ "run": "..." }` execute remotely.
 - `{ "local": { "command": "...", "cwd": "..." } }` executes locally; `cwd` is optional.
-- `{ "upload": { "local": "...", "remote": "..." } }` uploads with SCP.
+- `{ "upload": { "local": "...", "remote": "..." } }` uploads a file with SCP, a directory as a tar stream over SSH.
 - `{ "download": { "remote": "...", "local": "..." } }` downloads with SCP.
 
 Local, upload and download steps flush the current remote command batch. Repeat `{ "cd": "..." }` before later remote `{ "run": "..." }` steps when a task mixes remote commands with local or transfer steps.
@@ -141,11 +141,11 @@ Catapult already unlocks failed deployments automatically; do not invent a `depl
 
 ## Code delivery
 
-Catapult registers a default `deploy:update_code` task that uploads `source_path` via SCP. Recipes can override that task when a different delivery mechanism is needed. Pick one delivery mode:
+Catapult registers a default `deploy:update_code` task that uploads `source_path` over SSH (tar stream for directories). Recipes can override that task when a different delivery mechanism is needed. Pick one delivery mode:
 
 | Recipe                                 | Delivery                                                        | Use for                                                    |
 | -------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------- |
-| default `deploy:update_code`           | Uploads `source_path` via SCP                                   | Simple local upload, static recipes that set `source_path` |
+| default `deploy:update_code`           | Uploads `source_path` over SSH                                  | Simple local upload, static recipes that set `source_path` |
 | `recipes/git`                          | Clones the repo on the server (bare mirror in `.catapult/repo`) | Server can reach the repo, build on server                 |
 | `recipes/rsync`                        | Pushes a local directory into the release                       | Local builds, no repo access from server                   |
 | `recipes/adonisjs_local`               | Builds AdonisJS locally, uploads the artifact                   | AdonisJS without building on the server                    |
@@ -158,9 +158,9 @@ Avoid combining providers that override `deploy:update_code` (`git`, `rsync`, `a
 
 Inspect the project (`package.json`, lock file, config files) before choosing:
 
-- **Next.js**: `nextjs` for standalone server builds on the server (pair with `git` or `rsync`); `nextjs_local` for a standalone server built locally and uploaded with dependencies included; `nextjs_static` for static export built locally and uploaded from `./out/.` using default SCP unless `rsync` is imported.
-- **Nuxt**: `nuxt` for server builds on the server (pair with `git` or `rsync`); `nuxt_static` for local static generation uploaded from `./.output/public/.` using default SCP unless `rsync` is imported.
-- **Astro**: `astro` for standalone server builds on the server (pair with `git` or `rsync`); `astro_static` for static sites built locally and uploaded from `./dist/.` using default SCP unless `rsync` is imported.
+- **Next.js**: `nextjs` for standalone server builds on the server (pair with `git` or `rsync`); `nextjs_local` for a standalone server built locally and uploaded with dependencies included; `nextjs_static` for static export built locally and uploaded from `./out/.` using the core upload unless `rsync` is imported.
+- **Nuxt**: `nuxt` for server builds on the server (pair with `git` or `rsync`); `nuxt_static` for local static generation uploaded from `./.output/public/.` using the core upload unless `rsync` is imported.
+- **Astro**: `astro` for standalone server builds on the server (pair with `git` or `rsync`); `astro_static` for static sites built locally and uploaded from `./dist/.` using the core upload unless `rsync` is imported.
 - **TanStack Start**: `tanstack` for server builds on the server (pair with `git` or `rsync`); configure Vite with Nitro `node-server`.
 - **NestJS**: `nestjs` wires standard install/build on the server (pair with `git` or `rsync`).
 - **AdonisJS**: `adonisjs` (installs and builds on the server, exposes `ace:*` migration tasks; pair with `git` or `rsync`) or `adonisjs_local` (build locally, upload).
@@ -286,7 +286,7 @@ Rules:
 ## Checklist
 
 1. TypeScript/JavaScript default-exports `defineConfig()`; JSON uses strict syntax, the public `$schema` URL and `version: 1`.
-2. Delivery mode is intentional: default SCP, or one overriding provider such as `git`, `rsync`, `adonisjs_local`, `vitepress`, or a custom `deploy:update_code`.
+2. Delivery mode is intentional: default core upload, or one overriding provider such as `git`, `rsync`, `adonisjs_local`, `vitepress`, or a custom `deploy:update_code`.
 3. Recipe store options (`set(…)`) match the imported recipes.
 4. Healthcheck URLs point to an endpoint reachable from the server itself.
 5. Pin the package version in `package.json` (the API is still in beta).

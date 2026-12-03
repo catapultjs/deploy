@@ -12,7 +12,7 @@ import '@catapultjs/deploy/recipes/astro_static'
 
 This recipe builds the Astro application locally before deployment and sets `source_path` to `./dist/.`, the default Astro output directory.
 
-By default, Catapult transfers `source_path` with SCP through the built-in `deploy:update_code` task. You can optionally import `rsync` if you prefer rsync-based transfers.
+By default, Catapult transfers `source_path` over SSH through the built-in `deploy:update_code` task. You can optionally import `rsync` if you prefer rsync-based transfers.
 
 See the [example static Astro project](https://github.com/catapultjs/deploy/tree/main/examples/astro) for a complete setup, or go directly to [deploy.js](https://github.com/catapultjs/deploy/blob/main/examples/astro/deploy.static.js).
 

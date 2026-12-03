@@ -66,9 +66,9 @@ JSON is available when the deployment can be expressed as validated data:
 
 The JSON format supports built-in recipes, store values, declarative tasks and pipeline replacement, removal and placement. See [JSON configuration](/guide/json-configuration) for the complete schema-backed format and its executable-code limitations.
 
-The built-in `deploy:update_code` uploads `source_path` via SCP (`./.` by default, meaning the current directory contents). No transfer recipe is required. Choose the source deliberately: recursive SCP does not apply Git ignore rules. A local-build recipe selects or prepares the upload artifact.
+The built-in `deploy:update_code` uploads `source_path` over SSH (`./.` by default, meaning the current directory contents). No transfer recipe is required. Choose the source deliberately: the core upload does not apply Git ignore rules. A local-build recipe selects or prepares the upload artifact.
 
-- local artifact uploads use SCP by default
+- local artifact uploads use the core upload (tar over SSH) by default
 - `recipes/git` clones the repository into each release and keeps a mirror in `.catapult/repo`
 - `recipes/rsync` pushes a local directory into the release with rsync
 

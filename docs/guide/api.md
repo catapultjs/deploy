@@ -261,7 +261,7 @@ Must be called inside an `async` task callback.
 Uploads a local file or directory to the remote server. Flushes any queued `run()` commands first.
 Supports [template variables](#template-variables) in `remotePath`. If `remotePath` is relative, it is resolved against `host.deployPath`.
 
-A file is sent with SCP. A directory is sent as one compressed tar stream over SSH, much faster than SCP for many small files such as `node_modules`, and symbolic links stay links. Destinations follow `scp -r`:
+A file is sent with SCP. A directory is sent as one compressed tar stream over SSH, much faster than `scp -r` for many small files such as `node_modules`, and symbolic links stay links. Destinations follow `scp -r`:
 
 | `localPath` | Result                                                                          |
 | ----------- | ------------------------------------------------------------------------------- |
@@ -471,7 +471,7 @@ Key/value store for sharing configuration between `deploy.ts` and recipes.
 | `shared_files`  | `string[]` | `[]`    | `deploy:shared`, `deploy:setup` |
 | `writable_dirs` | `string[]` | `[]`    | `deploy:setup`                  |
 
-`source_path` is a core transfer option: built-in SCP uploads it with a default of `./.`. Recipes can replace that task or set an artifact directory. SCP does not honor `.gitignore`.
+`source_path` is a core transfer option: the core upload sends it with a default of `./.`. Recipes can replace that task or set an artifact directory. The core upload does not honor `.gitignore`.
 
 **Recipe keys**
 
@@ -483,7 +483,7 @@ Key/value store for sharing configuration between `deploy.ts` and recipes.
 | `directus_snapshot_path` | `string`                           | `'./snapshot.yaml'` | `recipes/directus`               |
 | `nuxt_path`              | `string`                           | `''`                | `recipes/nuxt`                   |
 | `redis_db`               | `number \| number[]`               | `1`                 | `recipes/redis`                  |
-| `source_path` | `string` | `./.` for core SCP | Core upload, rsync fallback, and recipe-specific artifact/path defaults |
+| `source_path` | `string` | `./.` for the core upload | Core upload, rsync fallback, and recipe-specific artifact/path defaults |
 | `rsync_source_path`      | `string`                           | `./`                | `recipes/rsync`                  |
 | `rsync_excludes`         | `string[]`                         | `[]`                | `recipes/rsync`                  |
 | `systemd_service`        | `string`                           | `'app'`             | `recipes/systemd`                |

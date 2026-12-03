@@ -17,7 +17,7 @@ See the [example VitePress project](https://github.com/catapultjs/deploy/tree/ma
 | Task                 | Inserted             | Description                                                                                               |
 | -------------------- | -------------------- | --------------------------------------------------------------------------------------------------------- |
 | `deploy:build`       | before `deploy:lock` | Runs `vitepress build <vitepress_path>` on the local machine                                              |
-| `deploy:update_code` | —                    | Overrides the built-in task and uploads `<vitepress_path>.vitepress/dist` to `releases/<release>` via SCP |
+| `deploy:update_code` | —                    | Overrides the built-in task and uploads `<vitepress_path>.vitepress/dist` to `releases/<release>`         |
 
 **Configuration**
 

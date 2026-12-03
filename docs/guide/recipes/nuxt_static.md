@@ -12,7 +12,7 @@ import '@catapultjs/deploy/recipes/nuxt_static'
 
 This recipe runs `nuxt generate` locally before deployment and sets `source_path` to `./.output/public/.`, the default output directory for generated Nuxt static files.
 
-By default, Catapult transfers `source_path` with SCP through the built-in `deploy:update_code` task. You can optionally import `rsync` if you prefer rsync-based transfers.
+By default, Catapult transfers `source_path` over SSH through the built-in `deploy:update_code` task. You can optionally import `rsync` if you prefer rsync-based transfers.
 
 See the [example static Nuxt project](https://github.com/catapultjs/deploy/tree/main/examples/nuxt) for a complete setup, or go directly to [deploy.ts](https://github.com/catapultjs/deploy/blob/main/examples/nuxt/deploy.static.ts).
 

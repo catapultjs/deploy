@@ -11,7 +11,7 @@ Capistrano-style SSH deployment for Node.js: versioned releases under `releases/
 
 ## Critical rule
 
-`deploy:update_code` uploads `source_path` by SCP by default. Import `recipes/git` or `recipes/rsync`, or list `git`/`rsync` under JSON `recipes`, only when you want to replace that delivery behavior. Do not combine delivery providers such as `git` and `rsync` unless the user explicitly defines the pipeline.
+`deploy:update_code` uploads `source_path` over SSH (core upload) by default. Import `recipes/git` or `recipes/rsync`, or list `git`/`rsync` under JSON `recipes`, only when you want to replace that delivery behavior. Do not combine delivery providers such as `git` and `rsync` unless the user explicitly defines the pipeline.
 
 ## References
 
@@ -36,7 +36,7 @@ Do not invent production values. At minimum, determine:
 
 - app stack/recipe (`nextjs`, `nextjs_local`, `nextjs_static`, `nuxt`, `astro`, `nestjs`, `tanstack`, `adonisjs`, etc.)
 - config format: strict declarative JSON, or TypeScript/JavaScript when executable behavior is required
-- code delivery mode (default SCP via `source_path`, `git`, `rsync`, local-build/static recipe, or custom)
+- code delivery mode (default core upload of `source_path`, `git`, `rsync`, local-build/static recipe, or custom)
 - host name, SSH target, deploy path, and branch if using `git`
 - process manager (`pm2` or none) and whether an `ecosystem.config.cjs` should be created
 - `.env`/shared paths and optional healthcheck URL

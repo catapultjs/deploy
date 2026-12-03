@@ -94,7 +94,7 @@ Add `/.catapult` to your `.gitignore`: local and container builds write the bina
 
 1. `native:check` reads the platform of the server: architecture and glibc version.
 2. `laravel:check` requires `shared/.env` with `APP_KEY`, and warns when `APP_ENV` is not `production`.
-3. With `remote`, the source code is delivered to the release as usual (SCP by default, or the `git` and `rsync` recipes).
+3. With `remote`, the source code is delivered to the release as usual (core upload by default, or the `git` and `rsync` recipes).
 4. `laravel:assets` builds the frontend (`npm ci && npm run build`): once on this machine, or in the release with `remote`.
 5. `native:build` builds the binary, and `native:upload` delivers it with `public/` to the release. Views and migrations are embedded in the binary.
 6. `laravel:migrate` runs `./app migrate --force` in the new release, before publication: a failed migration stops the deployment.

@@ -137,7 +137,7 @@ deploy:unlock
 
 ## `astro`
 
-The Astro recipe builds locally, then uploads the generated directory to the release with SCP.
+The Astro recipe builds locally, then uploads the generated directory to the release with the core upload.
 
 ```typescript
 import { defineConfig, set } from '@catapultjs/deploy'
@@ -181,7 +181,7 @@ deploy:unlock
 
 ## `astro` + `rsync`
 
-This combination is useful when you want the Astro recipe to keep the local build step, but prefer rsync instead of SCP for artifact transfer.
+This combination is useful when you want the Astro recipe to keep the local build step, but prefer rsync instead of the core upload for artifact transfer.
 
 Import order matters:
 

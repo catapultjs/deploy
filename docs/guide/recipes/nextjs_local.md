@@ -27,7 +27,7 @@ export default {
 | Task                 | Inserted                 | Description                                                         |
 | -------------------- | ------------------------ | ------------------------------------------------------------------- |
 | `deploy:build`       | before `deploy:lock`     | Runs the package manager's `next build` locally and prepares assets |
-| `deploy:update_code` | existing deployment step | Uploads the standalone directory contents via SCP                   |
+| `deploy:update_code` | existing deployment step | Uploads the standalone directory contents                           |
 
 The recipe copies `.next/static` and optional `public` into the directory containing the
 standalone `server.js`. An optional `ecosystem.config.cjs` from the app directory is copied

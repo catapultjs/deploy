@@ -11,16 +11,16 @@ Full docs: https://catapultjs.com/guide/recipes
 | `recipes/git` | Yes | Server can reach the repo; build runs on the server |
 | `recipes/rsync` | Yes | Local build, push artifacts via rsync |
 | `recipes/astro` | No (pair with `git` or `rsync`) | Astro, build on the server |
-| `recipes/astro_static` | Uses default SCP; `rsync` optional | Static Astro site, build locally |
+| `recipes/astro_static` | Uses the core upload; `rsync` optional | Static Astro site, build locally |
 | `recipes/vitepress` | Yes | VitePress site, build locally, upload dist |
 | `recipes/adonisjs_local` | Yes | Deprecated: `adonisjs` with `build.location: local` |
 | `recipes/adonisjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | AdonisJS, built on the server, locally or in a container (`build.location`) |
 | `recipes/nestjs` | No (pair with `git` or `rsync`) | NestJS, build on the server |
 | `recipes/nextjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | Next.js, built on the server, or standalone built locally or in a container (`build.location`) |
 | `recipes/nextjs_local` | Yes | Deprecated: `nextjs` with `build.location: local` |
-| `recipes/nextjs_static` | Uses default SCP; `rsync` optional | Static Next.js export, build locally |
+| `recipes/nextjs_static` | Uses the core upload; `rsync` optional | Static Next.js export, build locally |
 | `recipes/nuxt` | No (pair with `git` or `rsync`) | Nuxt, build on the server |
-| `recipes/nuxt_static` | Uses default SCP; `rsync` optional | Static Nuxt site, generate locally |
+| `recipes/nuxt_static` | Uses the core upload; `rsync` optional | Static Nuxt site, generate locally |
 | `recipes/directus` | No (pair with `git` or `rsync`) | Directus, migrations and schema snapshots |
 | `recipes/caddy` | No | Caddy validation, reload, and config upload |
 | `recipes/pm2` | No | Process management (add to any stack) |
@@ -126,7 +126,7 @@ import '@catapultjs/deploy/recipes/astro_static'
 
 Local build for static Astro sites. Sets `source_path` to `./dist/.` and runs `astro build --mode <astro_mode>` before the remote lock step.
 
-Uses the built-in `deploy:update_code` task by default, which transfers `source_path` via SCP. Import `rsync` only if rsync-based transfers are preferred. Do not combine with `git`.
+Uses the built-in `deploy:update_code` task by default, which transfers `source_path` over SSH (tar stream for directories). Import `rsync` only if rsync-based transfers are preferred. Do not combine with `git`.
 
 | Task | Inserted | Description |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ import '@catapultjs/deploy/recipes/vitepress'
 | Task | Inserted | Description |
 | --- | --- | --- |
 | `deploy:build` | before `deploy:lock` | Runs `vitepress build <vitepress_path>` locally |
-| `deploy:update_code` | — | Uploads `<vitepress_path>.vitepress/dist` to `releases/<release>` via SCP |
+| `deploy:update_code` | — | Uploads `<vitepress_path>.vitepress/dist` to `releases/<release>` |
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ Local build + artifact upload. Same `ace:*` tasks as `adonisjs`. Copies `package
 | Task | Inserted | Description |
 | --- | --- | --- |
 | `deploy:build` | before `deploy:lock` | Runs `node ace build` locally |
-| `deploy:update_code` | — | Uploads local build output to `releases/<release>` via SCP |
+| `deploy:update_code` | — | Uploads local build output to `releases/<release>` |
 | `deploy:install` | after `deploy:shared` | Installs prod dependencies in the release |
 | `ace:migration:run` | before `deploy:publish` | Runs `node ace migration:run --force` |
 | `ace:migration:rollback` | manual | Runs `node ace migration:rollback` |
@@ -380,7 +380,7 @@ import '@catapultjs/deploy/recipes/nuxt_static'
 
 Local generation for static Nuxt sites. Sets `source_path` to `./.output/public/.` and runs `nuxt generate` before the remote lock step.
 
-Uses the built-in `deploy:update_code` task by default, which transfers `source_path` via SCP. Import `rsync` only if rsync-based transfers are preferred. Do not combine with `git`.
+Uses the built-in `deploy:update_code` task by default, which transfers `source_path` over SSH (tar stream for directories). Import `rsync` only if rsync-based transfers are preferred. Do not combine with `git`.
 
 | Task | Inserted | Description |
 | --- | --- | --- |
@@ -462,7 +462,7 @@ import '@catapultjs/deploy/recipes/nextjs_local'
 Deprecated: alias of `recipes/nextjs` with `build: { location: 'local' }` (same pipeline, prints a warning). Prefer `recipes/nextjs` with `local`, or `container` for native modules.
 
 Requires `output: 'standalone'`. Runs the configured package manager's `next build`
-locally before `deploy:lock`, then uploads standalone contents via SCP in
+locally before `deploy:lock`, then uploads standalone contents in
 `deploy:update_code`. Includes traced runtime dependencies; no remote install or build.
 Do not combine with `git`, `rsync`, `nextjs`, or `nextjs_static`.
 
@@ -498,7 +498,7 @@ import '@catapultjs/deploy/recipes/nextjs_static'
 
 Local build for static Next.js export. Sets `source_path` to `./out/.` and runs `next build` before the remote lock step.
 
-Uses the built-in `deploy:update_code` task by default, which transfers `source_path` via SCP. Import `rsync` only if rsync-based transfers are preferred.
+Uses the built-in `deploy:update_code` task by default, which transfers `source_path` over SSH (tar stream for directories). Import `rsync` only if rsync-based transfers are preferred.
 
 | Task | Inserted | Description |
 | --- | --- | --- |
@@ -793,7 +793,7 @@ Manual tasks: `quadlet:start`, `quadlet:stop`, `quadlet:restart`, `quadlet:unins
 import '@catapultjs/deploy/recipes/laravel_go'
 ```
 
-Experimental: options and behavior may change in a minor release (Laravel Go is in beta). Deploys a Laravel Go binary (views and migrations embedded). Owns its pipeline; do not combine with an application recipe. `build.location`: `remote` (default; code delivered by core SCP, `git` or `rsync`, `go build` and assets in the release, Go 1.27+/Node on the server, caches in `shared/.cache`), `local` (`CGO_ENABLED=0 GOOS=linux GOARCH=<server>` cross-compilation, works from macOS) or `container` (`golang:1.27-bookworm` for the server platform, cache volumes; images with a newer glibc than the server refused). Local/container builds go to `.catapult/build/<platform>/` (gitignore `.catapult`), are checked to be a Linux ELF of the server arch, and only `app` + `public/` (+ `bootstrap/ssr/` if present) are delivered. Assets: `npm ci && npm run build` once locally (or in the release with `remote`; the lockfile must suit Linux). `laravel:check` requires `shared/.env` with `APP_KEY`. Migrations: `./app migrate --force` in the new release before publication (`laravel_migrate: false` or a host name). Defaults `shared_files: ['.env']`, `shared_dirs: ['storage']`. No process manager imposed: add `recipes/systemd`, `systemd_unit_files` + `before('deploy:publish', 'systemd:install')` and `after('deploy:publish', 'systemd:restart')` (units with `WorkingDirectory=<deployPath>/current`, `ExecStart=.../current/app` and `app queue:work`); scheduler via cron `./app schedule:run`. Small servers: `build.env: { GOFLAGS: '-p=1' }`. Full guide: https://catapultjs.com/guide/recipes/laravel_go
+Experimental: options and behavior may change in a minor release (Laravel Go is in beta). Deploys a Laravel Go binary (views and migrations embedded). Owns its pipeline; do not combine with an application recipe. `build.location`: `remote` (default; code delivered by the core upload, `git` or `rsync`, `go build` and assets in the release, Go 1.27+/Node on the server, caches in `shared/.cache`), `local` (`CGO_ENABLED=0 GOOS=linux GOARCH=<server>` cross-compilation, works from macOS) or `container` (`golang:1.27-bookworm` for the server platform, cache volumes; images with a newer glibc than the server refused). Local/container builds go to `.catapult/build/<platform>/` (gitignore `.catapult`), are checked to be a Linux ELF of the server arch, and only `app` + `public/` (+ `bootstrap/ssr/` if present) are delivered. Assets: `npm ci && npm run build` once locally (or in the release with `remote`; the lockfile must suit Linux). `laravel:check` requires `shared/.env` with `APP_KEY`. Migrations: `./app migrate --force` in the new release before publication (`laravel_migrate: false` or a host name). Defaults `shared_files: ['.env']`, `shared_dirs: ['storage']`. No process manager imposed: add `recipes/systemd`, `systemd_unit_files` + `before('deploy:publish', 'systemd:install')` and `after('deploy:publish', 'systemd:restart')` (units with `WorkingDirectory=<deployPath>/current`, `ExecStart=.../current/app` and `app queue:work`); scheduler via cron `./app schedule:run`. Small servers: `build.env: { GOFLAGS: '-p=1' }`. Full guide: https://catapultjs.com/guide/recipes/laravel_go
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |

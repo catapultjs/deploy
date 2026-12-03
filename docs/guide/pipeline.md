@@ -14,7 +14,7 @@ Run `cata pipeline` to list the current pipeline and inspect the task order.
 | --------------------- | ----------------------------------------------------------- |
 | `deploy:lock`         | Creates a lock file to prevent concurrent deployments       |
 | `deploy:release`      | Creates the release directory                               |
-| `deploy:update_code`  | Uploads local files via SCP by default; recipes can override it |
+| `deploy:update_code`  | Uploads local files with the core upload; recipes can override it |
 | `deploy:shared`       | Symlinks `shared_dirs` and `shared_files` into the release  |
 | `deploy:publish`      | Switches the `current` symlink to the new release           |
 | `deploy:log_revision` | Records the deployment as JSON in `.catapult/revisions.log` |
@@ -30,7 +30,7 @@ A rollback runs in this order: [`onBeforeRollback`](/guide/api#onbeforerollback-
 
 `deploy:healthcheck` is automatically removed if no host defines a `healthcheck`.
 
-`deploy:update_code` uploads `source_path` via SCP, defaulting to `./.`. Import `git` or `rsync` to replace that transfer, or define your own task. Application recipes that build remotely can use the default SCP transfer.
+`deploy:update_code` uploads `source_path` with [`upload()`](./api#upload-localpath-remotepath), defaulting to `./.`: a directory goes as one compressed tar stream over SSH, a file with SCP. Import `git` or `rsync` to replace that transfer, or define your own task. Application recipes that build remotely can use the core upload.
 
 For complete examples with official recipes, see [Deployment Examples](/guide/deployment-examples).
 

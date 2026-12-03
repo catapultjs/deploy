@@ -27,7 +27,7 @@ You can also place it in `~/.claude/skills/` to make it available across all you
 
 ## How it is organised
 
-The skill uses progressive disclosure: a small `SKILL.md` carries the universal rules (notably that core SCP provides `deploy:update_code` by default and transfer recipes replace it) and routes the agent to a reference file matching the task. References are only read when needed, keeping the agent's context small.
+The skill uses progressive disclosure: a small `SKILL.md` carries the universal rules (notably that the core upload provides `deploy:update_code` by default and transfer recipes replace it) and routes the agent to a reference file matching the task. References are only read when needed, keeping the agent's context small.
 
 | Reference                      | Covers                                                                                                                                                                            |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

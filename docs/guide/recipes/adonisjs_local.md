@@ -21,7 +21,7 @@ This recipe keeps the usual AdonisJS shared paths and `ace:*` tasks, but switche
 | Task                     | Inserted                | Description                                                                                    |
 | ------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------- |
 | `deploy:build`           | before `deploy:lock`    | Runs `node ace build` on the local machine and prepares the `build/` artifact                  |
-| `deploy:update_code`     | —                       | Overrides the built-in task and uploads the local build output to `releases/<release>` via SCP |
+| `deploy:update_code`     | —                       | Overrides the built-in task and uploads the local build output to `releases/<release>`         |
 | `deploy:install`         | after `deploy:shared`   | Installs production dependencies in the release with `pmInstallProd()`                         |
 | `ace:migration:run`      | before `deploy:publish` | Runs `node ace migration:run --force`                                                          |
 | `ace:migration:rollback` | manual                  | Runs `node ace migration:rollback`                                                             |
