@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +14,7 @@ async function build(
     customOutput?: boolean
   } = {}
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'cata-next-local-'))
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'cata-next-local-')))
   const cwd = join(directory, 'app with spaces')
   const output = join(cwd, options.customOutput ? 'artifact' : '.next/standalone')
   const serverPath = options.nested ? 'apps/web/server.js' : 'server.js'

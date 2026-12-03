@@ -46,6 +46,7 @@ const TOOLS = [
   'touch',
   'mktemp',
   'tee',
+  'tar',
   'find',
   'cmp',
   'chmod',
@@ -229,7 +230,7 @@ switch (cmd) {
       i += 2
     }
     // Builder images run their command on this machine: /src is the mounted project.
-    if (rest[i].startsWith('builder/')) {
+    if (rest[i].startsWith('builder/') || rest[i].startsWith('node:')) {
       const command = rest[rest.length - 1]
       if (command.includes('ldd --version')) { console.log(process.env.FAKE_IMAGE_LDD || 'ldd (Debian GLIBC 2.36-9) 2.36'); break }
       const mounts = []
@@ -237,7 +238,8 @@ switch (cmd) {
       const root = mounts.map((mount) => mount.split(':')).find(([, target]) => target === '/src')[0]
       const env = { ...process.env, FAKE_ARCH: { 'linux/amd64': 'x86_64', 'linux/arm64': 'aarch64' }[opts['--platform']] || 'x86_64' }
       // Named volumes become directories of the state; /src is the project.
-      const paths = [['/src', root]]
+      // /work (the copy of the Node.js builds) never touches the real filesystem root.
+      const paths = [['/work', path.join(process.env.OCI_STATE, 'work')], ['/src', root]]
       for (const [source, target] of mounts.map((mount) => mount.split(':'))) {
         if (!source.includes('/')) paths.push([target, path.join(process.env.OCI_STATE, 'volumes', source)])
       }
@@ -400,6 +402,35 @@ if (args[0] === 'run' && args[1] === 'build') {
   fs.mkdirSync('public/build', { recursive: true })
   fs.writeFileSync('public/build/manifest.json', '{}')
 }
+// next build: a standalone server with a native module built for this platform.
+if (args.includes('next') && args.includes('build')) {
+  const platform = process.env.FAKE_ARCH || 'host'
+  fs.mkdirSync('.next/standalone/node_modules/native', { recursive: true })
+  fs.writeFileSync('.next/standalone/server.js', 'server')
+  fs.writeFileSync('.next/standalone/node_modules/native/platform.txt', platform)
+  fs.mkdirSync('.next/static', { recursive: true })
+  fs.writeFileSync('.next/static/chunk.js', 'chunk')
+}
+// Production install: a dependency built for this platform.
+if (args[0] === 'ci' && args.includes('--omit=dev')) {
+  fs.mkdirSync('node_modules/dep', { recursive: true })
+  fs.writeFileSync('node_modules/dep/platform.txt', process.env.FAKE_ARCH || 'host')
+}
+`
+
+// Fake node: --version (FAKE_NODE_VERSION) and "ace build"; anything else runs Node.js.
+const NODE = `#!${process.execPath}
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'node', args, cwd: process.cwd() }) + '\\n')
+if (args[0] === '--version') { if (process.env.FAKE_NODE_MISSING) process.exit(127); console.log(process.env.FAKE_NODE_VERSION || 'v22.4.1'); process.exit(0) }
+if (args[0] === 'ace' && args[1] === 'build') {
+  fs.mkdirSync('build/bin', { recursive: true })
+  fs.writeFileSync('build/bin/server.js', 'server')
+  process.exit(0)
+}
+const result = require('node:child_process').spawnSync(process.execPath, args, { stdio: 'inherit' })
+process.exit(result.status ?? 1)
 `
 
 const SCP = `#!${process.execPath}
@@ -618,6 +649,7 @@ async function runOci(options: Scenario) {
       go: GO,
       cargo: CARGO,
       npm: NPM,
+      node: NODE,
     }
     for (const [name, script] of Object.entries(scripts)) {
       await writeFile(join(shared, name), script, { mode: 0o755 })

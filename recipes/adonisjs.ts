@@ -1,5 +1,25 @@
 import type {} from '../src/types.ts'
-import { task, desc, cd, run, after, before, bin, get, set, linkSharedPaths } from '../index.ts'
+import { join, relative, resolve } from 'node:path'
+import {
+  type TaskContext,
+  task,
+  desc,
+  cd,
+  run,
+  after,
+  before,
+  bin,
+  get,
+  set,
+  local,
+  upload,
+  pmInstallProd,
+  linkSharedPaths,
+} from '../index.ts'
+import { getPackageLockFileName, q } from '../src/utils.ts'
+import { nativeBuild } from './native/config.ts'
+import { nodeContainerBuild, packageCommands } from './node/container.ts'
+import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
   interface TaskRegistry {
@@ -8,6 +28,7 @@ declare module '../src/types.ts' {
     'ace:migration:rollback': true
     'ace:migration:status': true
     'ace:list:routes': true
+    'adonisjs:prepare': true
   }
 }
 
@@ -56,6 +77,143 @@ task('ace:list:routes', ace('list:routes'))
 desc('Generates a new application key')
 task('ace:generate:key', ace('generate:key'))
 
+// ---------------------------------------------------------------------------
+// Build output prepared locally or in a container
+// ---------------------------------------------------------------------------
+
+/** Files the production install needs next to the build output. */
+const INSTALL_FILES = [
+  'package.json',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+  'pnpm-workspace.yaml',
+  '.npmrc',
+  'ecosystem.config.cjs',
+]
+
+async function buildLocally(): Promise<string> {
+  const adonisjsPath = get<string>('adonisjs_path', '')
+  const cwd = adonisjsPath || process.cwd()
+
+  await local('node ace build', { cwd })
+
+  const lockFile = await getPackageLockFileName(cwd)
+  await local('cp package.json ./build', { cwd })
+
+  if (lockFile) {
+    await local(`cp ${lockFile} ./build`, { cwd })
+  }
+
+  await local('if [ -f pnpm-workspace.yaml ]; then cp pnpm-workspace.yaml ./build; fi', { cwd })
+  await local('if [ -f .npmrc ]; then cp .npmrc ./build; fi', { cwd })
+  await local('if [ -f ecosystem.config.cjs ]; then cp ecosystem.config.cjs ./build; fi', { cwd })
+  await local('mkdir -p ./build/tmp', { cwd })
+  return resolve(cwd, 'build')
+}
+
+/**
+ * Builds in a Node.js image of the server platform, then installs the production
+ * dependencies in the build output: native modules match the server, which only needs
+ * Node.js to run the application.
+ */
+async function buildInContainer(ctx: TaskContext): Promise<string> {
+  const app = relative(process.cwd(), resolve(get<string>('adonisjs_path', ''))) || '.'
+  if (app.startsWith('..')) {
+    throw new Error('adonisjs_path must be inside the project to build in a container')
+  }
+  const commands = packageCommands(ctx.config.packageManager)
+  const out = await nodeContainerBuild({
+    host: ctx.host,
+    logger: ctx.logger,
+    verbose: ctx.config.verbose ?? 0,
+    name: 'adonisjs',
+    exclude: [join(app, 'build')],
+    script: [
+      commands.install,
+      `cd ${q(app)}`,
+      'node ace build',
+      `for file in ${INSTALL_FILES.join(' ')}; do if [ -f "$file" ]; then cp "$file" build/; fi; done`,
+      'mkdir -p build/tmp',
+      'cd build',
+      commands.installProd,
+      'cp -a . "$CATAPULT_OUT/"',
+    ].join(' && '),
+  })
+  return out
+}
+
+const artifacts = new Map<string, Promise<string>>()
+
+/** Local directory uploaded by a local build: source_path, else the build output. */
+function localSource(): string {
+  const adonisjsPath = get<string>('adonisjs_path', '').replace(/\/?$/, '')
+  const configured = get<string>(
+    'source_path',
+    adonisjsPath ? `${adonisjsPath}/build/.` : './build/.'
+  )
+  return configured.endsWith('/.') ? configured : `${configured.replace(/\/+$/, '')}/.`
+}
+
+/** Build output to deliver to a host: built once locally, or per platform in a container. */
+export function artifact(ctx: TaskContext): Promise<string> {
+  const location = nativeBuild().location
+  const key = location === 'container' ? ctx.host.name : 'local'
+  let pending = artifacts.get(key)
+  if (!pending) {
+    pending = location === 'container' ? buildInContainer(ctx) : buildLocally()
+    artifacts.set(key, pending)
+  }
+  return pending
+}
+
+/**
+ * Replaces the server build steps with the prepared ones: deploy:build builds the
+ * output, deploy:update_code uploads it, deploy:install installs the production
+ * dependencies on the server, except for a container build which includes them.
+ */
+export function usePreparedTasks(): void {
+  desc('Builds the AdonisJS application locally or in a container')
+  task('deploy:build', async (ctx: TaskContext) => {
+    await artifact(ctx)
+  })
+  desc('Uploads the AdonisJS build output')
+  task('deploy:update_code', async (ctx: TaskContext) => {
+    if (nativeBuild().location === 'container') {
+      const output = await (artifacts.get(ctx.host.name) ?? artifact(ctx))
+      await upload(`${output}/.`, ctx.paths.release)
+      return
+    }
+    // A local build uploads source_path (the build output by default), built by this
+    // deployment or by a previous one when deploy:update_code runs alone.
+    await artifacts.get('local')
+    await upload(localSource(), ctx.paths.release)
+  })
+  desc('Installs production dependencies in the release, unless built in a container')
+  task('deploy:install', () => {
+    if (nativeBuild().location === 'container') return
+    cd('{{release_path}}')
+    run(pmInstallProd())
+  })
+}
+
+desc(
+  'Checks the Node.js version of the server, then builds the application with build.location local or container'
+)
+task('adonisjs:prepare', async (ctx: TaskContext) => {
+  await checkNodeRequirements(ctx.host, ctx.logger, resolve(get<string>('adonisjs_path', '')), [
+    '@adonisjs/core',
+  ])
+  if (nativeBuild().location === 'remote') return
+  // Registered at run time: with a server build, deploy:update_code stays the one of
+  // the core, git or rsync recipe.
+  usePreparedTasks()
+  await artifact(ctx)
+})
+
+before('deploy:lock', 'adonisjs:prepare')
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
 before('deploy:publish', 'ace:migration:run')

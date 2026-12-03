@@ -10,31 +10,31 @@ description: Deploy an AdonisJS application with the Catapult adonisjs recipe.
 import '@catapultjs/deploy/recipes/adonisjs'
 ```
 
-This recipe runs the AdonisJS install, build, and migration steps on the server. It does not override `deploy:update_code`, so combine it with a transfer recipe such as `git` or `rsync`.
+This recipe deploys an AdonisJS application. By default it runs the install, build, and migration steps on the server: it does not override `deploy:update_code`, so combine it with a transfer recipe such as `git` or `rsync`. It can also build locally or in a local container, then upload the build output: see [Build location](#build-location).
 
 See the [example AdonisJS project](https://github.com/catapultjs/deploy/tree/main/examples/adonisjs) for a complete setup, or go directly to [deploy.ts](https://github.com/catapultjs/deploy/blob/main/examples/adonisjs/deploy.ts).
 
 **Tasks**
 
-| Task                     | Inserted                   | Description |
-| ------------------------ | -------------------------- | ----------- |
-| `deploy:install`         | after `deploy:update_code` | Uses the built-in install task in the release directory |
+| Task                     | Inserted                   | Description                                                                                                                            |
+| ------------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `deploy:install`         | after `deploy:update_code` | Uses the built-in install task in the release directory                                                                                |
 | `deploy:build`           | after `deploy:shared`      | Overrides the built-in build task to run `node ace build`, copy `package.json` and the lock file into `build/`, and create `build/tmp` |
-| `ace:migration:run`      | before `deploy:publish`    | Runs `node ace migration:run --force` |
-| `ace:migration:rollback` | manual                     | Runs `node ace migration:rollback` |
-| `ace:migration:status`   | manual                     | Runs `node ace migration:status` |
-| `ace:list:routes`        | manual                     | Runs `node ace list:routes` |
+| `ace:migration:run`      | before `deploy:publish`    | Runs `node ace migration:run --force`                                                                                                  |
+| `ace:migration:rollback` | manual                     | Runs `node ace migration:rollback`                                                                                                     |
+| `ace:migration:status`   | manual                     | Runs `node ace migration:status`                                                                                                       |
+| `ace:list:routes`        | manual                     | Runs `node ace list:routes`                                                                                                            |
 
 The recipe runs commands from `{{release_path}}/{{adonisjs_path}}`.
 
 **Configuration**
 
-| Key             | Type       | Default                      | Description |
-| --------------- | ---------- | ---------------------------- | ----------- |
+| Key             | Type       | Default                      | Description                                                 |
+| --------------- | ---------- | ---------------------------- | ----------------------------------------------------------- |
 | `writable_dirs` | `string[]` | `['storage', 'logs', 'tmp']` | Directories created in `shared/` during `cata deploy:setup` |
-| `shared_dirs`   | `string[]` | `['storage', 'logs']`        | Directories symlinked from `shared/` into each release |
-| `shared_files`  | `string[]` | `['.env']`                   | Files symlinked from `shared/` into each release |
-| `adonisjs_path` | `string`   | `''`                         | Sub-path to the AdonisJS app within the repository |
+| `shared_dirs`   | `string[]` | `['storage', 'logs']`        | Directories symlinked from `shared/` into each release      |
+| `shared_files`  | `string[]` | `['.env']`                   | Files symlinked from `shared/` into each release            |
+| `adonisjs_path` | `string`   | `''`                         | Sub-path to the AdonisJS app within the repository          |
 
 ```typescript
 import { set } from '@catapultjs/deploy'
@@ -45,4 +45,26 @@ set('shared_files', ['.env', '.env.production'])
 import '@catapultjs/deploy/recipes/adonisjs'
 ```
 
-If you want to build AdonisJS locally instead of on the server, use [`recipes/adonisjs_local`](./adonisjs_local).
+## Build location
+
+Set `build.location` to choose where the application is built:
+
+| Location           | Build                                                          | Production dependencies    | Server needs                    |
+| ------------------ | -------------------------------------------------------------- | -------------------------- | ------------------------------- |
+| `remote` (default) | `node ace build` in the release                                | installed on the server    | Node.js and the package manager |
+| `local`            | `node ace build` on this machine, `build/` uploaded            | installed on the server    | Node.js and the package manager |
+| `container`        | `node ace build` in a Node.js container of the server platform | installed in the container | Node.js                         |
+
+```typescript
+set('build', { location: 'container' })
+```
+
+With `local` and `container`, Catapult builds before the lock, copies `package.json`, the lock file, `.npmrc`, `pnpm-workspace.yaml` and `ecosystem.config.cjs` into `build/` with a `tmp/` directory, and uploads it as the release: no transfer recipe and no build run on the server. Migrations run from the release as usual.
+
+**`local`** uploads `source_path` (`<adonisjs_path>/build/.` by default), then `deploy:install` installs the production dependencies on the server, after the shared paths are linked.
+
+**`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server, runs `node ace build`, then installs the production dependencies in `build/`: native modules match the server, which no longer runs the package manager. Your `node_modules` and `build/` are not touched. Set `build.image`, `build.engine` or `build.env` as for [`nextjs`](./nextjs#build-location).
+
+AdonisJS 7 requires Node.js 24 or later on the server. With `remote`, `node ace` also runs TypeScript files with the type stripping of Node.js: install an official Node.js build, as Debian and Ubuntu packages are built without it (`node -p process.features.typescript` prints `false`).
+
+Before building, in every location, Catapult checks the Node.js version of the server against the `engines.node` requirements of your `package.json` and of `@adonisjs/core` (read from the lockfile): a server too old for the framework stops the deployment, for example `@adonisjs/core requires Node.js >=24.0.0, the server runs 22.22.1`.

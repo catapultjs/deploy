@@ -14,9 +14,9 @@ Full docs: https://catapultjs.com/guide/recipes
 | `recipes/astro_static` | Uses default SCP; `rsync` optional | Static Astro site, build locally |
 | `recipes/vitepress` | Yes | VitePress site, build locally, upload dist |
 | `recipes/adonisjs_local` | Yes | AdonisJS, build locally, upload artifact |
-| `recipes/adonisjs` | No (pair with `git` or `rsync`) | AdonisJS, build on the server |
+| `recipes/adonisjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | AdonisJS, built on the server, locally or in a container (`build.location`) |
 | `recipes/nestjs` | No (pair with `git` or `rsync`) | NestJS, build on the server |
-| `recipes/nextjs` | No (pair with `git` or `rsync`) | Next.js, build on the server |
+| `recipes/nextjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | Next.js, built on the server, or standalone built locally or in a container (`build.location`) |
 | `recipes/nextjs_local` | Yes | Next.js standalone server, build locally, upload dependencies and assets |
 | `recipes/nextjs_static` | Uses default SCP; `rsync` optional | Static Next.js export, build locally |
 | `recipes/nuxt` | No (pair with `git` or `rsync`) | Nuxt, build on the server |
@@ -181,7 +181,7 @@ import '@catapultjs/deploy/recipes/vitepress'
 import '@catapultjs/deploy/recipes/adonisjs'
 ```
 
-Remote build. Does not override `deploy:update_code` — pair with `git` or `rsync`.
+`build.location`: `remote` (default) builds on the server and does not override `deploy:update_code` — pair with `git` or `rsync`; AdonisJS 7 needs Node.js 24+ on the server; `remote` also needs an official Node.js build (Debian/Ubuntu packages lack the type stripping `node ace` uses). `adonisjs:prepare` / `nextjs:prepare` check the server Node.js against `engines.node` of the project and of `@adonisjs/core` / `next` (from the lockfile) in every location. `local` builds before `deploy:lock`, uploads `source_path` (`<adonisjs_path>/build/.` by default) and installs production deps on the server. `container` builds and installs production deps in `node:<server major>-bookworm` for the server platform (native modules match, no package manager on the server); project `node_modules`/`build` untouched; `build.image`, `build.engine`, `build.env` apply. With `local`/`container`, no transfer recipe.
 
 | Task | Inserted | Description |
 | --- | --- | --- |
@@ -407,7 +407,7 @@ import '@catapultjs/deploy/recipes/rsync'
 import '@catapultjs/deploy/recipes/nextjs'
 ```
 
-Remote build. Does not override `deploy:update_code` — pair with `git` or `rsync`.
+`build.location`: `remote` (default) builds on the server and does not override `deploy:update_code` — pair with `git` or `rsync`. `local` builds the standalone server before `deploy:lock` and uploads it (traced `node_modules` from this machine: native modules such as sharp break across platforms). `container` builds in `node:<server major>-bookworm` for the server platform: native modules match; project `node_modules`/`.next` untouched. With `local`/`container`: release root = standalone output (PM2 `script: 'server.js'`), no install/build on the server, `nextjs_server_path` and `nextjs_upload_archive` apply.
 
 After `next build`, the recipe symlinks `public` and `.next/static` into `.next/standalone/` when the standalone output directory exists.
 

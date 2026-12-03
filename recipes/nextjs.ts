@@ -1,9 +1,37 @@
 /**
  * TYPE: remote-build
  * DESCRIPTION:
- * This recipe builds and deploys a Next.js app directly on the remote server.
+ * Builds and deploys a Next.js app: on the server (default), or as a standalone server
+ * built locally or in a local container of the server platform (build.location).
  */
-import { task, desc, run, get, set, cd, after, pmExec } from '../index.ts'
+import { access, cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
+import {
+  type TaskContext,
+  task,
+  desc,
+  run,
+  get,
+  set,
+  cd,
+  after,
+  before,
+  local,
+  upload,
+  pmExec,
+} from '../index.ts'
+import type { Host, Paths } from '../src/types.ts'
+import { q, ssh } from '../src/utils.ts'
+import { nativeBuild } from './native/config.ts'
+import { nodeContainerBuild, packageCommands } from './node/container.ts'
+import { checkNodeRequirements } from './node/engines.ts'
+
+declare module '../src/types.ts' {
+  interface TaskRegistry {
+    'nextjs:prepare': true
+  }
+}
 
 set('shared_files', ['.env'])
 set('nextjs_path', get('source_path', ''))
@@ -24,5 +52,159 @@ task('deploy:build', () => {
   `)
 })
 
+// ---------------------------------------------------------------------------
+// Standalone server built locally or in a container
+// ---------------------------------------------------------------------------
+
+function standalone(cwd: string): string {
+  return resolve(cwd, get<string>('nextjs_out_path', '.next/standalone/'))
+}
+
+/**
+ * Completes the standalone output of a built app (`cwd`): static assets, public files
+ * and the PM2 ecosystem file, next to the server.
+ */
+async function assemble(cwd: string): Promise<string> {
+  const output = standalone(cwd)
+  const server = resolve(output, get<string>('nextjs_server_path', 'server.js'))
+  if (!server.startsWith(output + '/'))
+    throw new Error('nextjs_server_path must stay inside the standalone output')
+  try {
+    await access(server)
+  } catch {
+    throw new Error(
+      `Next.js standalone server missing at ${server}; enable output: 'standalone' and check nextjs_out_path / nextjs_server_path`
+    )
+  }
+  try {
+    await access(join(cwd, 'ecosystem.config.cjs'))
+    await cp(join(cwd, 'ecosystem.config.cjs'), join(output, 'ecosystem.config.cjs'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  const runtime = dirname(server)
+  await mkdir(join(runtime, '.next'), { recursive: true })
+  await cp(join(cwd, '.next/static'), join(runtime, '.next/static'), { recursive: true })
+  try {
+    await access(join(cwd, 'public'))
+    await cp(join(cwd, 'public'), join(runtime, 'public'), { recursive: true })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  return output
+}
+
+async function buildLocally(): Promise<string> {
+  const cwd = resolve(get<string>('nextjs_path', ''))
+  await local(pmExec('next build'), { cwd })
+  return assemble(cwd)
+}
+
+/** Builds in a Node.js image of the server platform: native modules match the server. */
+async function buildInContainer(ctx: TaskContext): Promise<string> {
+  const app = relative(process.cwd(), resolve(get<string>('nextjs_path', ''))) || '.'
+  if (app.startsWith('..'))
+    throw new Error('nextjs_path must be inside the project to build in a container')
+  const commands = packageCommands(ctx.config.packageManager)
+  const out = await nodeContainerBuild({
+    host: ctx.host,
+    logger: ctx.logger,
+    verbose: ctx.config.verbose ?? 0,
+    name: 'nextjs',
+    exclude: [join(app, '.next')],
+    script: [
+      commands.install,
+      `cd ${q(app)}`,
+      commands.exec('next build'),
+      'mkdir -p "$CATAPULT_OUT/app"',
+      'cp -a .next "$CATAPULT_OUT/app/.next"',
+      'if [ -d public ]; then cp -a public "$CATAPULT_OUT/app/"; fi',
+      'if [ -f ecosystem.config.cjs ]; then cp ecosystem.config.cjs "$CATAPULT_OUT/app/"; fi',
+    ].join(' && '),
+  })
+  return assemble(join(out, 'app'))
+}
+
+const artifacts = new Map<string, Promise<string>>()
+
+/** Standalone output to deliver to a host: built once locally, or per platform in a container. */
+export function artifact(ctx: TaskContext): Promise<string> {
+  const location = nativeBuild().location
+  const key = location === 'container' ? ctx.host.name : 'local'
+  let pending = artifacts.get(key)
+  if (!pending) {
+    pending = location === 'container' ? buildInContainer(ctx) : buildLocally()
+    artifacts.set(key, pending)
+  }
+  return pending
+}
+
+/**
+ * Output built by this deployment, or the existing local output when deploy:update_code
+ * runs alone (a previous local build).
+ */
+async function builtArtifact(ctx: TaskContext): Promise<string> {
+  const location = nativeBuild().location
+  const pending = artifacts.get(location === 'container' ? ctx.host.name : 'local')
+  if (pending) return pending
+  if (location === 'container') return artifact(ctx)
+  return standalone(resolve(get<string>('nextjs_path', '')))
+}
+
+/** Uploads the standalone output to the release, as files or as one archive. */
+async function deliver(host: Host, paths: Paths, output: string): Promise<void> {
+  if (!get<boolean>('nextjs_upload_archive', false)) {
+    await upload(`${output}/.`, paths.release)
+    return
+  }
+  const temporary = await mkdtemp(join(tmpdir(), 'catapult-nextjs-'))
+  const archive = join(temporary, 'release.tar.gz')
+  const remoteArchive = `${paths.cataConfig}/nextjs-${paths.release.split('/').at(-1)}.tar.gz`
+  try {
+    await local(`tar -czf ${q(archive)} -C ${q(output)} .`)
+    await ssh(host, `set -e\nmkdir -p ${q(paths.cataConfig)}`)
+    try {
+      await upload(archive, remoteArchive)
+      await ssh(host, `set -e\ntar -xzf ${q(remoteArchive)} -C ${q(paths.release)}`)
+    } finally {
+      await ssh(host, `set -e\nrm -f ${q(remoteArchive)}`)
+    }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Replaces the server build steps with the standalone ones: deploy:build builds the
+ * artifact, deploy:update_code uploads it, deploy:install has nothing left to install.
+ */
+export function useStandaloneTasks(): void {
+  desc('Builds the Next.js standalone server locally or in a container')
+  task('deploy:build', async (ctx: TaskContext) => {
+    await artifact(ctx)
+  })
+  desc('Uploads the Next.js standalone server')
+  task('deploy:update_code', async (ctx: TaskContext) => {
+    await deliver(ctx.host, ctx.paths, await builtArtifact(ctx))
+  })
+  desc('Nothing to install: the standalone server includes its dependencies')
+  task('deploy:install', () => {})
+}
+
+desc(
+  'Checks the Node.js version of the server, then builds the standalone server with build.location local or container'
+)
+task('nextjs:prepare', async (ctx: TaskContext) => {
+  await checkNodeRequirements(ctx.host, ctx.logger, resolve(get<string>('nextjs_path', '')), [
+    'next',
+  ])
+  if (nativeBuild().location === 'remote') return
+  // Registered at run time: with a server build, deploy:update_code stays the one of
+  // the core, git or rsync recipe.
+  useStandaloneTasks()
+  await artifact(ctx)
+})
+
+before('deploy:lock', 'nextjs:prepare')
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')

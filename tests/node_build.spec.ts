@@ -1,0 +1,227 @@
+import { test } from '@japa/runner'
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { packageCommands } from '../recipes/node/container.ts'
+import { satisfies } from '../recipes/node/engines.ts'
+import { type Run, R1, scenario } from './helpers/oci_harness.ts'
+
+const NEXT = {
+  'package.json': '{"name":"web","scripts":{"build":"next build"}}',
+  'package-lock.json': '{}',
+  'next.config.mjs': "export default { output: 'standalone' }\n",
+  // Installed on this machine for macOS: must be left untouched.
+  'node_modules/native/platform.txt': 'darwin',
+}
+const ADONIS = {
+  'package.json': '{"name":"api","type":"module"}',
+  'package-lock.json': '{}',
+  'ace.js': '',
+  'node_modules/dep/platform.txt': 'darwin',
+}
+
+const builderRun = (run: Run) =>
+  run.calls.find((call) => call.args[0] === 'run' && !call.args.at(-1)?.includes('ldd'))
+const remoteNpm = (run: Run) =>
+  run.calls.filter((call) => call.bin === 'npm' && call.side.startsWith('remote'))
+const read = (file: string) => readFile(file, 'utf8')
+
+test.group('nextjs — build locations', () => {
+  test('builds the standalone server in a container of the server platform', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'nextjs',
+        files: NEXT,
+        remotes: [{ name: 'web', arch: 'aarch64' }],
+        store: { build: { location: 'container' }, nextjs_path: '' },
+        tasks: ['nextjs:prepare', 'deploy:release', 'deploy:update_code', 'deploy:install'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const build = builderRun(run)!
+        // Native modules are built for the Node.js major of the server.
+        assert.include(build.args, 'node:22-bookworm')
+        assert.includeMembers(build.args, ['--platform', 'linux/arm64'])
+        assert.include(build.args, 'catapult-app-nextjs-npm:/root/.npm')
+
+        const release = run.env.releasePath('web', R1)
+        assert.equal(await read(join(release, 'server.js')), 'server')
+        assert.equal(await read(join(release, '.next', 'static', 'chunk.js')), 'chunk')
+        assert.equal(await read(join(release, 'node_modules', 'native', 'platform.txt')), 'aarch64')
+        // Nothing left to install on the server, and the project is untouched.
+        assert.lengthOf(remoteNpm(run), 0)
+        const project = join(run.env.root, 'project')
+        assert.equal(await read(join(project, 'node_modules', 'native', 'platform.txt')), 'darwin')
+        assert.isFalse(existsSync(join(project, '.next')))
+      }
+    )
+  }).timeout(60_000)
+
+  test('picks the builder image from the Node.js version of the server', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'nextjs',
+        files: NEXT,
+        store: { build: { location: 'container' }, nextjs_path: '' },
+        env: { FAKE_NODE_VERSION: 'v24.11.0' },
+        tasks: ['nextjs:prepare'],
+      },
+      (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.include(builderRun(run)!.args, 'node:24-bookworm')
+      }
+    )
+    await scenario(
+      {
+        recipe: 'nextjs',
+        files: NEXT,
+        store: { build: { location: 'container' }, nextjs_path: '' },
+        env: { FAKE_NODE_MISSING: '1' },
+        tasks: ['nextjs:prepare'],
+      },
+      (run) => {
+        assert.equal(run.exitCode, 1)
+        assert.include(run.stderr, 'Node.js was not found on the server')
+      }
+    )
+  }).timeout(60_000)
+
+  test('keeps the server build steps by default', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'nextjs',
+        files: NEXT,
+        store: { nextjs_path: '' },
+        tasks: ['nextjs:prepare', 'deploy:release', 'deploy:update_code'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.isUndefined(builderRun(run))
+        // deploy:update_code delivers the source code, as before.
+        const release = run.env.releasePath('web', R1)
+        assert.isTrue(existsSync(join(release, 'package.json')))
+        assert.isFalse(existsSync(join(release, 'server.js')))
+      }
+    )
+  }).timeout(60_000)
+})
+
+test.group('adonisjs — build locations', () => {
+  test('builds and installs production dependencies in a container', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'adonisjs',
+        files: ADONIS,
+        remotes: [{ name: 'web', arch: 'aarch64' }],
+        store: { build: { location: 'container' } },
+        tasks: ['adonisjs:prepare', 'deploy:release', 'deploy:update_code', 'deploy:install'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.include(builderRun(run)!.args.at(-1), 'npm ci --omit=dev')
+        const release = run.env.releasePath('web', R1)
+        assert.equal(await read(join(release, 'bin', 'server.js')), 'server')
+        assert.isTrue(existsSync(join(release, 'package.json')))
+        assert.equal(await read(join(release, 'node_modules', 'dep', 'platform.txt')), 'aarch64')
+        assert.lengthOf(remoteNpm(run), 0)
+        const project = join(run.env.root, 'project')
+        assert.equal(await read(join(project, 'node_modules', 'dep', 'platform.txt')), 'darwin')
+        assert.isFalse(existsSync(join(project, 'build')))
+      }
+    )
+  }).timeout(60_000)
+
+  test('installs production dependencies on the server after a local build', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'adonisjs',
+        files: ADONIS,
+        store: { build: { location: 'local' } },
+        tasks: ['adonisjs:prepare', 'deploy:release', 'deploy:update_code', 'deploy:install'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.isUndefined(builderRun(run))
+        const release = run.env.releasePath('web', R1)
+        assert.equal(await read(join(release, 'bin', 'server.js')), 'server')
+        assert.deepEqual(
+          remoteNpm(run).map((call) => call.args.join(' ')),
+          ['ci --omit=dev']
+        )
+      }
+    )
+  }).timeout(60_000)
+})
+
+test.group('adonisjs — compatibility', () => {
+  test('a local build uploads source_path, as adonisjs_local did', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'adonisjs',
+        files: { ...ADONIS, 'dist/server.js': 'custom output' },
+        store: { build: { location: 'local' }, source_path: './dist' },
+        tasks: ['adonisjs:prepare', 'deploy:release', 'deploy:update_code'],
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const release = run.env.releasePath('web', R1)
+        assert.equal(await read(join(release, 'server.js')), 'custom output')
+      }
+    )
+  }).timeout(60_000)
+})
+
+test.group('node — version requirements', () => {
+  test('reads engines.node ranges', ({ assert }) => {
+    const cases: [string, string, boolean | null][] = [
+      ['24.11.0', '>=24.0.0', true],
+      ['22.22.1', '>=24.0.0', false],
+      ['22.12.0', '^20.19.0 || >=22.12.0', true],
+      ['21.0.0', '^20.19.0 || >=22.12.0', false],
+      ['20.20.0', '^20.19.0 || >=22.12.0', true],
+      ['20.1.5', '~20.1', true],
+      ['20.2.0', '~20.1.0', false],
+      ['22.4.1', '22.x', true],
+      ['24.0.0', '>= 18 < 23', false],
+      ['22.0.0', 'lts/*', null],
+    ]
+    for (const [version, range, expected] of cases) {
+      assert.equal(satisfies(version, range), expected, `${version} ${range}`)
+    }
+  })
+
+  test('refuses a server Node.js older than the framework requires', async ({ assert }) => {
+    const lockfile = JSON.stringify({
+      packages: { 'node_modules/@adonisjs/core': { engines: { node: '>=24.0.0' } } },
+    })
+    for (const location of ['remote', 'container']) {
+      await scenario(
+        {
+          recipe: 'adonisjs',
+          files: { ...ADONIS, 'package-lock.json': lockfile },
+          store: { build: { location } },
+          env: { FAKE_NODE_VERSION: 'v22.22.1' },
+          tasks: ['adonisjs:prepare'],
+        },
+        (run) => {
+          assert.equal(run.exitCode, 1, location)
+          assert.include(
+            run.stderr,
+            '@adonisjs/core requires Node.js >=24.0.0, the server runs 22.22.1'
+          )
+          assert.isUndefined(builderRun(run))
+        }
+      )
+    }
+  }).timeout(60_000)
+})
+
+test.group('node — package managers', () => {
+  test('builds install and exec commands for each package manager', ({ assert }) => {
+    assert.equal(packageCommands('npm').install, 'npm ci')
+    assert.equal(packageCommands('npm').exec('next build'), 'npm exec -- next build')
+    assert.equal(packageCommands('pnpm').installProd, 'pnpm install --frozen-lockfile --prod')
+    assert.equal(packageCommands('yarn').exec('next build'), 'yarn exec next build')
+    assert.equal(packageCommands('bun').exec('next build'), 'bun x next build')
+  })
+})

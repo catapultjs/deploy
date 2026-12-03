@@ -5,6 +5,7 @@ import '../../recipes/oci/index.ts'
 import { deployHost, rollbackHost } from '../../src/deployer.ts'
 import { inPipeline, remove, setPipeline } from '../../src/pipeline.ts'
 import { runTask } from '../../src/task.ts'
+import { Context } from '../../src/context.ts'
 import type { Host } from '../../src/types.ts'
 
 interface Input {
@@ -33,6 +34,9 @@ const ctx = {
   hooks: {},
   config: { hosts, keepReleases: 5, verbose: input.verbose ?? 1 },
 }
+
+// As the CLI does: package manager helpers read the deploy context.
+Context.set(ctx as never)
 
 for (const host of hosts) {
   for (const name of input.tasks ?? []) await runTask(name, ctx, host)

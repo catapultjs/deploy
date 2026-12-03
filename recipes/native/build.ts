@@ -21,7 +21,7 @@ import {
 } from './config.ts'
 import { compareVersions, elfPlatform, parseLibc } from './target.ts'
 
-interface Request {
+export interface Request {
   host: Host
   target: Target
   logger: CatapultLogger
@@ -116,11 +116,30 @@ async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild
   return { out, binary: tool.binary }
 }
 
-async function buildContainer(tool: Toolchain, request: Request): Promise<LocalBuild> {
+export interface BuilderRun {
+  /** Builder image, e.g. golang:1.27-bookworm. */
+  image: string
+  /** Shell command run in the project mounted on /src. It writes its outputs in $CATAPULT_OUT. */
+  command: string
+  env?: Record<string, string>
+  /** Cache volumes: name suffix to path in the container. */
+  caches?: Record<string, string>
+  /** Prefix of the cache volume names, e.g. go. */
+  cacheName: string
+  /** What is built, for messages, e.g. app. */
+  label: string
+}
+
+/**
+ * Runs a command in a builder image of the server platform, with the project mounted
+ * on /src. Refuses an image whose libc the server cannot run. Returns the local
+ * directory of $CATAPULT_OUT.
+ */
+export async function runInBuilder(request: Request, run: BuilderRun): Promise<string> {
   const config = nativeBuild()
   const root = process.cwd()
   const engine = await localEngine(config.engine ?? 'docker', config.engine)
-  const image = config.image ?? tool.image
+  const { image } = run
   const { platform } = request.target
 
   const probe = await execa(
@@ -138,16 +157,13 @@ async function buildContainer(tool: Toolchain, request: Request): Promise<LocalB
   if (platformFromArch(process.arch) !== platform) {
     request.logger.warning(
       `building ${platform} on ${platformFromArch(process.arch)}: emulation can be slow`,
-      {
-        prefix: request.host.name,
-      }
+      { prefix: request.host.name }
     )
   }
 
   const out = outputDir(root, platform)
   const inside = outputDir(CONTAINER_ROOT, platform)
-  const { command, env: toolEnv } = tool.build(request.target, 'container')
-  const env = { ...toolEnv, ...config.env }
+  const env = { ...run.env, ...config.env }
   const args = [
     'run',
     '--rm',
@@ -158,8 +174,8 @@ async function buildContainer(tool: Toolchain, request: Request): Promise<LocalB
     '-w',
     CONTAINER_ROOT,
   ]
-  for (const [name, path] of Object.entries(tool.containerCaches)) {
-    args.push('-v', `catapult-${project()}-${tool.name}-${name}:${path}`)
+  for (const [name, path] of Object.entries(run.caches ?? {})) {
+    args.push('-v', `catapult-${project()}-${run.cacheName}-${name}:${path}`)
   }
   for (const [name, value] of Object.entries({ ...env, CATAPULT_OUT: inside })) {
     args.push('-e', `${name}=${value}`)
@@ -170,17 +186,31 @@ async function buildContainer(tool: Toolchain, request: Request): Promise<LocalB
     engine === 'docker' && process.platform === 'linux' && process.getuid && process.getgid
       ? ` && chown -R ${process.getuid()}:${process.getgid()} ${q(inside)}`
       : ''
-  args.push(image, 'sh', '-c', `mkdir -p ${q(inside)} && ${command}${owner}`)
+  args.push(image, 'sh', '-c', `mkdir -p ${q(inside)} && ${run.command}${owner}`)
 
-  step(request, `build ${tool.binary} (${platform}) in ${image} with ${engine}`)
+  step(request, `build ${run.label} (${platform}) in ${image} with ${engine}`)
   if (request.verbose >= Verbose.TRACE) request.logger.cmd(`${engine} ${args.join(' ')}`)
   const subprocess = execa(engine, args, { all: true })
   if (request.verbose >= Verbose.DEBUG) subprocess.all?.pipe(process.stdout)
   await subprocess.catch((error: unknown) => {
     throw new Error(
-      `[${request.host.name}] ${tool.name} build in ${image} failed: ${failureOutput(error) || (error as Error).message}`,
+      `[${request.host.name}] build in ${image} failed: ${failureOutput(error) || (error as Error).message}`,
       { cause: error }
     )
+  })
+  return out
+}
+
+async function buildContainer(tool: Toolchain, request: Request): Promise<LocalBuild> {
+  const config = nativeBuild()
+  const { command, env } = tool.build(request.target, 'container')
+  const out = await runInBuilder(request, {
+    image: config.image ?? tool.image,
+    command,
+    env,
+    caches: tool.containerCaches,
+    cacheName: tool.name,
+    label: tool.binary,
   })
   await checkBinary(request, `${out}/${tool.binary}`)
   return { out, binary: tool.binary }
