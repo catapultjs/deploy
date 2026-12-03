@@ -28,6 +28,8 @@ Publication records the replaced release in `previous`. Rollback consumes this r
 
 A rollback runs in this order: [`onBeforeRollback`](/guide/api#onbeforerollback-fn) hooks, switch of `current`, PM2 and systemd restarts when their tasks are in the pipeline, [`onRollback`](/guide/api#onrollback-fn) hooks, then `deploy:healthcheck` when it is in the pipeline.
 
+Once `current` points to the target release and Catapult has removed `previous`, a later restart, hook, or healthcheck failure leaves the target release active. The error identifies the active release and the step that failed.
+
 `deploy:healthcheck` is automatically removed if no host defines a `healthcheck`.
 
 `deploy:update_code` uploads `source_path` with [`upload()`](./api#upload-localpath-remotepath), defaulting to `./.`: a directory goes as one compressed tar stream over SSH, a file with SCP. Import `git` or `rsync` to replace that transfer, or define your own task. Application recipes that build remotely can use the core upload.

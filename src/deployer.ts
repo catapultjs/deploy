@@ -175,22 +175,37 @@ ln -sfn ${q(paths.releases + '/' + previous)} ${q(paths.current)}
 rm -f ${q(paths.base + '/previous')}`
   )
 
-  const pm2Task = ['pm2:startOrReload', 'pm2:start'].find((name) => getPipeline().includes(name))
-  if (pm2Task) {
-    await runTask(pm2Task, rollbackCtx, host)
-    if (getPipeline().includes('pm2:save')) await runTask('pm2:save', rollbackCtx, host)
-  }
+  let step = ''
+  try {
+    const pm2Task = ['pm2:startOrReload', 'pm2:start'].find((name) => getPipeline().includes(name))
+    if (pm2Task) {
+      step = pm2Task
+      await runTask(pm2Task, rollbackCtx, host)
+      if (getPipeline().includes('pm2:save')) {
+        step = 'pm2:save'
+        await runTask(step, rollbackCtx, host)
+      }
+    }
 
-  if (getPipeline().includes('systemd:restart')) {
-    await runTask('systemd:restart', rollbackCtx, host)
-  }
+    if (getPipeline().includes('systemd:restart')) {
+      step = 'systemd:restart'
+      await runTask(step, rollbackCtx, host)
+    }
 
-  for (const hook of hooks.getRollback()) {
-    await hook(rollbackCtx, host, logger)
-  }
+    step = 'onRollback'
+    for (const hook of hooks.getRollback()) {
+      await hook(rollbackCtx, host, logger)
+    }
 
-  if (getPipeline().includes('deploy:healthcheck')) {
-    await runTask('deploy:healthcheck', rollbackCtx, host)
+    if (getPipeline().includes('deploy:healthcheck')) {
+      step = 'deploy:healthcheck'
+      await runTask(step, rollbackCtx, host)
+    }
+  } catch (error) {
+    throw new Error(
+      `[${host.name}] release ${previous} is active; ${step} failed after the rollback switch: ${sshErrorMessage(error)}`,
+      { cause: error }
+    )
   }
 }
 
