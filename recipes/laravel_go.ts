@@ -6,7 +6,7 @@
  * migrations run. Add a process manager to restart the application (recipes/systemd).
  */
 import { get } from '../index.ts'
-import './laravel_native/index.ts'
+import { deliveredFiles } from './laravel_native/index.ts'
 import { setToolchain } from './native/config.ts'
 
 /** GOARCH (and GOARM) of an OCI platform. */
@@ -20,7 +20,9 @@ setToolchain({
   name: 'go',
   binary: 'app',
   // Views and migrations are embedded in the binary.
-  files: ['public'],
+  get files() {
+    return deliveredFiles(['public'])
+  },
   image: 'golang:1.27-bookworm',
   check: 'go version',
   crossCompiles: true,

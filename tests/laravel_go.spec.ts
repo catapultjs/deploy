@@ -130,6 +130,23 @@ test.group('laravel_go — builds', () => {
     )
   }).timeout(60_000)
 
+  test('delivers the Inertia SSR bundle when it was built', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'laravel_go',
+        deploy: true,
+        files: { ...PROJECT, 'bootstrap/ssr/app.js': 'export {}\n' },
+        setup: sharedEnv(),
+        store: { ...STORE, native_build: { location: 'local' } },
+      },
+      (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const release = run.env.releasePath('web', R1)
+        assert.isTrue(existsSync(join(release, 'bootstrap', 'ssr', 'app.js')))
+      }
+    )
+  }).timeout(60_000)
+
   test('maps OCI platforms to Go architectures', ({ assert }) => {
     assert.deepEqual(goArch('linux/amd64'), { GOARCH: 'amd64' })
     assert.deepEqual(goArch('linux/arm64'), { GOARCH: 'arm64' })

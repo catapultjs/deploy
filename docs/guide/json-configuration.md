@@ -71,6 +71,8 @@ The JSON format accepts this closed list of recipes:
 - `container`
 - `directus`
 - `git`
+- `laravel_go`
+- `laravel_rust`
 - `nestjs`
 - `nextjs`
 - `nextjs_static`

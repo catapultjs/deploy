@@ -140,6 +140,14 @@ export default defineConfig({
                   link: '/guide/recipes/quadlet',
                 },
                 { text: 'git', link: '/guide/recipes/git' },
+                {
+                  text: 'laravel_go <span class="sidebar-badge">experimental</span>',
+                  link: '/guide/recipes/laravel_go',
+                },
+                {
+                  text: 'laravel_rust <span class="sidebar-badge">experimental</span>',
+                  link: '/guide/recipes/laravel_rust',
+                },
                 { text: 'rsync', link: '/guide/recipes/rsync' },
                 { text: 'adonisjs', link: '/guide/recipes/adonisjs' },
                 { text: 'adonisjs_local', link: '/guide/recipes/adonisjs_local' },
@@ -167,6 +175,7 @@ export default defineConfig({
             { text: 'JSON Configuration', link: '/guide/json-configuration' },
             { text: 'Agent skill', link: '/guide/agent-skills' },
             { text: 'Deployment Examples', link: '/guide/deployment-examples' },
+            { text: 'Laravel Go and Rust in containers', link: '/guide/laravel-containers' },
             { text: 'Changelog', link: '/changelog' },
           ],
         },

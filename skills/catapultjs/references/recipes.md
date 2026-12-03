@@ -30,6 +30,8 @@ Full docs: https://catapultjs.com/guide/recipes
 | `recipes/compose` | Not used (own pipeline) | Compose stack on Docker or Podman, image built locally and streamed over SSH |
 | `recipes/container` | Not used (own pipeline) | A few containers from one image on Docker or Podman, without Compose |
 | `recipes/quadlet` | Not used (own pipeline) | systemd services with Podman Quadlet, image built locally and streamed over SSH |
+| `recipes/laravel_go` | Not used (own pipeline) | Laravel Go binary, built on the server, cross-compiled locally or in a container |
+| `recipes/laravel_rust` | Not used (own pipeline) | Laravel Rust binary, built on the server or in a container |
 
 ---
 
@@ -778,6 +780,33 @@ Put `.container`, `.network`, `.volume`, `.pod` files in `quadlet_path` (flat, `
 | `quadlet_logs_lines` | `number` | `100` | Journal lines for `quadlet:logs` |
 
 Manual tasks: `quadlet:start`, `quadlet:stop`, `quadlet:restart`, `quadlet:uninstall` (keeps volumes), `quadlet:logs` (journalctl), `quadlet:status`. Requirements: Podman 4.4+, systemd, cgroups v2 and linger for rootless.
+
+---
+
+## `recipes/laravel_go`
+
+```typescript
+import '@catapultjs/deploy/recipes/laravel_go'
+```
+
+Experimental: options and behavior may change in a minor release (Laravel Go is in beta). Deploys a Laravel Go binary (views and migrations embedded). Owns its pipeline; do not combine with an application recipe. `native_build.location`: `remote` (default; code delivered by core SCP, `git` or `rsync`, `go build` and assets in the release, Go 1.27+/Node on the server, caches in `shared/.cache`), `local` (`CGO_ENABLED=0 GOOS=linux GOARCH=<server>` cross-compilation, works from macOS) or `container` (`golang:1.27-bookworm` for the server platform, cache volumes; images with a newer glibc than the server refused). Local/container builds go to `.catapult/build/<platform>/` (gitignore `.catapult`), are checked to be a Linux ELF of the server arch, and only `app` + `public/` (+ `bootstrap/ssr/` if present) are delivered. Assets: `npm ci && npm run build` once locally (or in the release with `remote`; the lockfile must suit Linux). `laravel:check` requires `shared/.env` with `APP_KEY`. Migrations: `./app migrate --force` in the new release before publication (`laravel_migrate: false` or a host name). Defaults `shared_files: ['.env']`, `shared_dirs: ['storage']`. No process manager imposed: add `recipes/systemd`, `systemd_unit_files` + `before('deploy:publish', 'systemd:install')` and `after('deploy:publish', 'systemd:restart')` (units with `WorkingDirectory=<deployPath>/current`, `ExecStart=.../current/app` and `app queue:work`); scheduler via cron `./app schedule:run`. Small servers: `native_build.env: { GOFLAGS: '-p=1' }`. Full guide: https://catapultjs.com/guide/recipes/laravel_go
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `native_build` | `{ location, image?, engine?, env? }` | `remote` | Build location, builder image, local engine, build env |
+| `laravel_migrate` | `boolean \| string` | `true` | `false` or the only host running migrations |
+| `laravel_assets` | `boolean` | `true` | Build frontend assets |
+| `laravel_go_cgo` | `boolean` | `false` | cgo for local builds |
+
+---
+
+## `recipes/laravel_rust`
+
+```typescript
+import '@catapultjs/deploy/recipes/laravel_rust'
+```
+
+Experimental (Laravel Rust is in beta). Same pipeline and keys as `laravel_go`. Binary name from `Cargo.toml` (`[[bin]]`, else package) or `laravel_rust_bin`; `cargo build --release --locked` (commit `Cargo.lock`). Delivers the binary, `public/` and `resources/views/` (root view read at runtime). `local` only on a Linux machine of the server arch (C crates: ring, mimalloc, SQLite), refused at `native:check` otherwise: use `container` (`rust:1.99-bookworm`, registry/git/build/target cache volumes, project `target/` untouched) or `remote` (Rust + C compiler + Node on the server, `CARGO_TARGET_DIR` in `shared/.cache/cargo-target`; `native_build.env: { CARGO_BUILD_JOBS: '1' }` on small servers). No `queue:restart`: restart worker units. `.env` also sets `DB_CONNECTION`. Container image alternative (multi-stage Containerfile + `recipes/container`): https://catapultjs.com/guide/laravel-containers. Full guide: https://catapultjs.com/guide/recipes/laravel_rust
 
 ---
 

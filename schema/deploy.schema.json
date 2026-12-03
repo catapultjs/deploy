@@ -22,6 +22,8 @@
           "container",
           "directus",
           "git",
+          "laravel_go",
+          "laravel_rust",
           "nestjs",
           "nextjs",
           "nextjs_local",
@@ -287,6 +289,27 @@
         "container_wait_timeout": { "type": "number", "exclusiveMinimum": 0 },
         "directus_path": { "type": "string" },
         "directus_snapshot_path": { "type": "string", "minLength": 1 },
+        "laravel_assets": { "type": "boolean" },
+        "laravel_go_cgo": { "type": "boolean" },
+        "laravel_migrate": {
+          "oneOf": [{ "type": "boolean" }, { "type": "string", "minLength": 1 }]
+        },
+        "laravel_rust_bin": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" },
+        "native_build": {
+          "type": "object",
+          "properties": {
+            "location": { "enum": ["remote", "local", "container"] },
+            "image": { "type": "string", "minLength": 1 },
+            "engine": { "enum": ["docker", "podman"] },
+            "env": {
+              "type": "object",
+              "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+              "additionalProperties": { "type": "string" }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
         "nextjs_path": { "type": "string" },
         "nextjs_out_path": { "type": "string", "minLength": 1 },
         "nextjs_server_path": { "type": "string", "minLength": 1 },

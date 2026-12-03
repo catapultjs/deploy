@@ -4,6 +4,8 @@
  * deployment pipeline. Internal: imported by laravel_go and laravel_rust.
  */
 import type {} from '../../src/types.ts'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { execa } from 'execa'
 import { type TaskContext, task, desc, get, set, initPipeline } from '../../index.ts'
 import { Verbose } from '../../src/enums.ts'
@@ -57,6 +59,11 @@ function assetCommands(config: TaskContext['config']): string {
   const manager = config.packageManager ?? 'npm'
   const install = manager === 'npm' ? 'npm ci' : `${manager} install --frozen-lockfile`
   return `${install} && ${manager} run build`
+}
+
+/** Files delivered next to the binary: the given ones, plus the Inertia SSR bundle when built. */
+export function deliveredFiles(files: string[]): string[] {
+  return existsSync(join(process.cwd(), 'bootstrap', 'ssr')) ? [...files, 'bootstrap/ssr'] : files
 }
 
 let localAssets: Promise<void> | null = null

@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { get } from '../index.ts'
-import './laravel_native/index.ts'
+import { deliveredFiles } from './laravel_native/index.ts'
 import { setToolchain } from './native/config.ts'
 
 const BIN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
@@ -45,7 +45,9 @@ setToolchain({
     return binary()
   },
   // The root view (resources/views/app.html) is read at runtime.
-  files: ['public', 'resources/views'],
+  get files() {
+    return deliveredFiles(['public', 'resources/views'])
+  },
   image: 'rust:1.99-bookworm',
   check: 'cargo --version',
   // Crates with C code (ring, mimalloc, SQLite) need a C toolchain for the target.
