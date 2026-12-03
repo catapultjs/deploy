@@ -49,10 +49,6 @@ task('native:check', async ({ host, config, logger }: TaskContext) => {
   } else {
     await localEngine(engine ?? 'docker', engine)
   }
-  const rsync = await execa('rsync', ['--version'], { reject: false })
-  if (location !== 'remote' && rsync.exitCode !== 0) {
-    throw new Error('rsync is required on this machine to deliver the binary')
-  }
   if (verbosity(config) >= Verbose.NORMAL) {
     const libc = target.glibc ? `glibc ${target.glibc}` : target.libc
     logger.step(host.name, `${target.platform}, ${libc}, ${location} build`)
