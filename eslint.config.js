@@ -1,2 +1,9 @@
 import { configApp } from '@adonisjs/eslint-config'
-export default [...configApp(), { ignores: ['examples/**'] }]
+import oracles from '@tanstack/eslint-plugin-oracles'
+
+export default [
+  ...configApp(),
+  { ignores: ['examples/**'] },
+  oracles.configs.recommended,
+  oracles.configs.production,
+]

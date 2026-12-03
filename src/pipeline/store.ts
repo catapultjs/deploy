@@ -20,19 +20,19 @@ export class PipelineStore {
   }
 
   before(existing: TaskName, newTask: TaskName): void {
-    if (existing === newTask) return
-    if (this.has(newTask)) this.remove(newTask)
-    const idx = this.#pipeline.indexOf(existing)
-    if (idx === -1) throw new Error(`Task "${existing}" not found in pipeline`)
-    this.#pipeline.splice(idx, 0, newTask)
+    this.#place(existing, newTask, 0)
   }
 
   after(existing: TaskName, newTask: TaskName): void {
+    this.#place(existing, newTask, 1)
+  }
+
+  #place(existing: TaskName, newTask: TaskName, offset: number): void {
+    if (!this.has(existing)) throw new Error(`Task "${existing}" not found in pipeline`)
     if (existing === newTask) return
     if (this.has(newTask)) this.remove(newTask)
     const idx = this.#pipeline.indexOf(existing)
-    if (idx === -1) throw new Error(`Task "${existing}" not found in pipeline`)
-    this.#pipeline.splice(idx + 1, 0, newTask)
+    this.#pipeline.splice(idx + offset, 0, newTask)
   }
 
   has(name: TaskName): boolean {

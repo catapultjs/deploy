@@ -19,6 +19,7 @@
     "!build/bin/test.js",
     "!build/bin/test.d.ts",
     "!build/bin/test.js.map",
+    "!build/vitest.config.*",
     "!build/scripts",
     "!build/docs",
     "!build/examples",
@@ -34,7 +35,8 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "test": "node bin/test.ts"
+    "test": "node bin/test.ts",
+    "test:oracles": "oracle-gaps --package . --source src/pipeline/store.ts,src/deployer.ts --seed 20261204"
   },
   "author": "Jeremy Chaufourier jeremy@chaufourier.fr",
   "homepage": "https://catapultjs.com",
@@ -88,11 +90,15 @@
     "@adonisjs/tsconfig": "^2.0.0",
     "@japa/assert": "^4.2.0",
     "@japa/runner": "^5.4.0",
+    "@tanstack/eslint-plugin-oracles": "^0.0.1",
+    "@tanstack/oracles": "^0.0.1",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
+    "fast-check": "^4.11.0",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
-    "vitepress": "^2.0.0-alpha.21"
+    "vitepress": "^2.0.0-alpha.21",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@adonisjs/ace": "^14.1.3",
