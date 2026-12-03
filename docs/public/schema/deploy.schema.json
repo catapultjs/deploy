@@ -435,6 +435,22 @@
         {
           "type": "object",
           "properties": {
+            "container": {
+              "type": "object",
+              "properties": {
+                "command": { "type": "string", "minLength": 1 },
+                "cwd": { "type": "string", "minLength": 1 }
+              },
+              "required": ["command"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["container"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
             "local": {
               "type": "object",
               "properties": {

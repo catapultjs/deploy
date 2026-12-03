@@ -248,6 +248,11 @@ switch (cmd) {
       }
       const local = (value) => paths.reduce((text, [from, to]) => text.replaceAll(from, to), value)
       for (let j = 0; j < rest.length; j++) if (rest[j] === '-e') { const [k, ...v] = rest[j + 1].split('='); env[k] = local(v.join('=')) }
+      if (opts['--detach']) {
+        state.containers[opts['--name']] = { paths, root, env: Object.fromEntries(Object.entries(env).filter(([key, value]) => process.env[key] !== value)) }
+        save()
+        break
+      }
       const result = require('node:child_process').spawnSync('bash', ['-c', local(command)], { cwd: root, env, stdio: 'inherit' })
       process.exit(result.status ?? 1)
     }
@@ -258,6 +263,18 @@ switch (cmd) {
     state.containers[opts['--name']] = { labels: opts.labels, release: opts.labels['com.catapultjs.release'] || '', polls: 0 }
     save()
     break
+  }
+  case 'exec': {
+    const workdir = rest[0] === '-w' ? rest[1] : '/src'
+    const offset = rest[0] === '-w' ? 2 : 0
+    const builder = state.containers[rest[offset]]
+    if (!builder?.paths) fail('no such builder')
+    const local = (value) => builder.paths.reduce((text, [from, to]) => text.replaceAll(from, to), value)
+    const [program, ...args] = rest.slice(offset + 1)
+    const result = require('node:child_process').spawnSync(program, args.map(local), {
+      cwd: local(workdir), env: { ...process.env, ...builder.env }, stdio: 'inherit'
+    })
+    process.exit(result.status ?? 1)
   }
   case 'network': {
     state.networks = state.networks || {}
@@ -400,7 +417,7 @@ const NPM = `#!${process.execPath}
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'npm', args, cwd: process.cwd(), buildEnv: process.env.BUILD_ENV_PROBE }) + '\\n')
-if (process.env.FAKE_NPM_FAIL && args[0] === 'run') { process.stderr.write('vite: build failed\\n'); process.exit(1) }
+if (process.env.FAKE_NPM_FAIL && args[0] === 'run') { fs.writeSync(2, 'vite: build failed\\n'); process.exit(1) }
 if (args[0] === 'run' && args[1] === 'build') {
   fs.mkdirSync('public/build', { recursive: true })
   fs.writeFileSync('public/build/manifest.json', '{}')

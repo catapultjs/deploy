@@ -22,16 +22,17 @@ export async function upload(
   files: string[],
   release: string,
   logger: CatapultLogger,
-  verbose: number
+  verbose: number,
+  source = process.cwd()
 ): Promise<void> {
-  const missing = files.filter((file) => !existsSync(join(process.cwd(), file)))
+  const missing = files.filter((file) => !existsSync(join(source, file)))
   if (missing.length) {
     throw new Error(`[${host.name}] files to deliver not found: ${missing.join(', ')}`)
   }
   const what = [build.binary, ...files].join(', ')
   if (verbose >= Verbose.NORMAL) logger.step(host.name, `upload ${what}`)
   const entries = ['-C', build.out, build.binary]
-  if (files.length) entries.push('-C', process.cwd(), ...files)
+  if (files.length) entries.push('-C', source, ...files)
   await sendTar(host, entries, `target=${q(release)}`, {
     trace: verbose >= Verbose.TRACE,
   }).catch((error: unknown) => {

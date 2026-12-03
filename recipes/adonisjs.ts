@@ -1,7 +1,7 @@
 import type {} from '../src/types.ts'
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
+import { join, posix, relative, resolve, sep } from 'node:path'
 import {
   type TaskContext,
   task,
@@ -10,6 +10,8 @@ import {
   run,
   after,
   before,
+  inPipeline,
+  getPipeline,
   bin,
   get,
   set,
@@ -22,7 +24,13 @@ import {
 } from '../index.ts'
 import { getPackageLockFileName, q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { buildExports, createBuildCache, nodeContainerBuild } from './node/container.ts'
+import { buildContainerFor } from '../src/task/container.ts'
+import {
+  buildExports,
+  createBuildCache,
+  nodeContainerBuild,
+  prepareNodeContainer,
+} from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
@@ -33,6 +41,7 @@ declare module '../src/types.ts' {
     'ace:migration:status': true
     'ace:list:routes': true
     'adonisjs:prepare': true
+    'deploy:prepare_build': true
   }
 }
 
@@ -144,29 +153,44 @@ async function buildLocally(ctx: TaskContext): Promise<string> {
  * dependencies in the build output: native modules match the server, which only needs
  * Node.js to run the application.
  */
-async function buildInContainer(ctx: TaskContext): Promise<string> {
+function containerApp(): string {
   const app = relative(process.cwd(), resolve(get<string>('adonisjs_path', ''))) || '.'
-  if (app.startsWith('..')) {
+  if (app.startsWith('..'))
     throw new Error('adonisjs_path must be inside the project to build in a container')
-  }
+  return app.split(sep).join('/')
+}
+
+desc('Prepares the build container and installs build dependencies')
+task('deploy:prepare_build', async (ctx: TaskContext) => {
+  if (nativeBuild().location !== 'container' || buildContainerFor(ctx)) return
+  const app = containerApp()
   const commands = pmCommands(ctx.config.packageManager ?? 'npm')
+  await prepareNodeContainer(ctx, 'adonisjs', app, [posix.join(app, 'build')], commands.install)
+})
+
+async function buildInContainer(ctx: TaskContext): Promise<string> {
+  const app = containerApp()
+  const commands = pmCommands(ctx.config.packageManager ?? 'npm')
+  const script = [
+    'node ace build',
+    `for file in ${INSTALL_FILES.join(' ')}; do if [ -f "$file" ]; then cp "$file" build/; fi; done`,
+    'mkdir -p build/tmp',
+    'cd build',
+    commands.installProd,
+  ]
+  const session = buildContainerFor(ctx)
+  if (session) {
+    await session.exec(script.join(' &&\n'))
+    return session.output
+  }
   const out = await nodeContainerBuild({
     release: ctx.release,
     host: ctx.host,
     logger: ctx.logger,
     verbose: ctx.config.verbose ?? 0,
     name: 'adonisjs',
-    exclude: [join(app, 'build')],
-    script: [
-      commands.install,
-      `cd ${q(app)}`,
-      'node ace build',
-      `for file in ${INSTALL_FILES.join(' ')}; do if [ -f "$file" ]; then cp "$file" build/; fi; done`,
-      'mkdir -p build/tmp',
-      'cd build',
-      commands.installProd,
-      'cp -a . "$CATAPULT_OUT/"',
-    ],
+    exclude: [posix.join(app, 'build')],
+    script: [commands.install, `cd ${q(app)}`, ...script, 'cp -a . "$CATAPULT_OUT/"'],
   })
   return out
 }
@@ -213,6 +237,8 @@ export function usePreparedTasks(options: { serverInstall?: boolean } = {}): voi
   task('deploy:update_code', async (ctx: TaskContext) => {
     if (nativeBuild().location === 'container') {
       const output = await artifact(ctx)
+      const session = buildContainerFor(ctx)
+      if (session) await session.exec('cp -a build/. "$CATAPULT_OUT/"')
       await upload(`${output}/.`, ctx.paths.release)
       return
     }
@@ -241,7 +267,19 @@ task('adonisjs:prepare', async (ctx: TaskContext) => {
   // Registered at run time: with a server build, deploy:update_code stays the one of
   // the core, git or rsync recipe.
   usePreparedTasks()
-  await artifact(ctx)
+  if (nativeBuild().location === 'container' && inPipeline('deploy:prepare_build')) {
+    const pipeline = getPipeline()
+    const prepare = pipeline.indexOf('deploy:prepare_build')
+    const build = pipeline.indexOf('deploy:build')
+    const uploadIndex = pipeline.indexOf('deploy:update_code')
+    if (!(prepare < build && build < uploadIndex)) {
+      throw new Error(
+        'build containers require deploy:prepare_build, deploy:build and deploy:update_code in that order'
+      )
+    }
+  } else {
+    await artifact(ctx)
+  }
 })
 
 before('deploy:lock', 'adonisjs:prepare')

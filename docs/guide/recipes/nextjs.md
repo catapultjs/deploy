@@ -106,6 +106,35 @@ Before building, in every location, Catapult checks the Node.js version of the s
 
 `recipes/nextjs_local` is deprecated: it is `recipes/nextjs` with `build: { location: 'local' }`.
 
+### Custom tasks in the build container
+
+With `build.location: 'container'`, add `deploy:prepare_build` to the pipeline to keep a build container open for custom tasks. It copies the project into the container and installs dependencies before your first command. Keep the tasks in this order:
+
+1. `nextjs:prepare` checks the server Node.js version.
+2. `deploy:prepare_build` starts the container.
+3. Your preparation tasks run via `await container(command)`, imported from `@catapultjs/deploy`.
+4. `deploy:build` builds and assembles the standalone output.
+5. Your packaging tasks can modify `.next/standalone` in the same container.
+6. `deploy:update_code` exports the result to the release. Run `deploy:shared` after the upload.
+
+For the default pipeline, the following JSON placement moves the build and its custom tasks before the upload. Define the two custom tasks in `tasks` and keep any existing migration or restart placements.
+
+```json
+{
+  "before": {
+    "deploy:update_code": ["deploy:prepare_build", "app:generate", "deploy:build", "app:package"]
+  }
+}
+```
+
+Keep the other deployment tasks, including release creation before upload. This is the JSON form of a task step:
+
+```json
+{ "container": { "command": "node deploy/package-standalone.mjs" } }
+```
+
+Commands start in the configured application directory. Set `cwd` to run a command in a different directory inside the container. Every host gets its own session when this task is in the pipeline. Catapult removes the container after the deployment, including when a task fails.
+
 ### Building for another CPU architecture
 
 `build.location: 'container'` passes the server platform to Docker or Podman. For example, `--platform linux/arm64` selects an ARM64 image. On an x86_64 Linux build machine, running that image requires ARM64 emulation, typically QEMU registered with `binfmt_misc` on the host running the container engine. If the image pulls successfully and the container exits with `Exec format error` at startup, check that the emulator is registered on that host.

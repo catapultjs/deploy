@@ -4,19 +4,29 @@
  * Internal: imported by those recipes, not a public API yet.
  */
 import type {} from '../../src/types.ts'
+import { posix } from 'node:path'
 import { execa } from 'execa'
 import { type TaskContext, task, desc } from '../../index.ts'
 import { Verbose } from '../../src/enums.ts'
-import { ssh } from '../../src/utils.ts'
+import { q, ssh } from '../../src/utils.ts'
 import { localEngine } from '../oci/engine.ts'
 import { nativeBuild, toolchain } from './config.ts'
-import { type LocalBuild, assertLocalBuild, buildOnce, buildRemote } from './build.ts'
+import {
+  type LocalBuild,
+  assertLocalBuild,
+  buildOnce,
+  buildRemote,
+  checkBinary,
+  startBuilder,
+} from './build.ts'
+import { buildContainerFor, registerBuildContainer } from '../../src/task/container.ts'
 import { targetOf } from './target.ts'
 import { upload } from './upload.ts'
 
 declare module '../../src/types.ts' {
   interface TaskRegistry {
     'native:check': true
+    'deploy:prepare_build': true
     'native:build': true
     'native:upload': true
   }
@@ -55,12 +65,40 @@ task('native:check', async ({ host, config, logger }: TaskContext) => {
   }
 })
 
+desc('Prepares the native build container')
+task('deploy:prepare_build', async (ctx: TaskContext) => {
+  const config = nativeBuild()
+  if (config.location !== 'container' || buildContainerFor(ctx)) return
+  const tool = toolchain()
+  const target = await targetOf(ctx.host)
+  const { env } = tool.build(target, 'container')
+  const session = await startBuilder(
+    { host: ctx.host, target, logger: ctx.logger, verbose: verbosity(ctx.config) },
+    {
+      image: config.image ?? tool.image,
+      commands: [
+        'mkdir -p /work',
+        "tar -C /src --exclude='./.catapult' --exclude='./node_modules' -cf - . | tar -C /work -xf -",
+      ],
+      env,
+      caches: tool.containerCaches,
+      cacheName: tool.name,
+    }
+  )
+  registerBuildContainer(ctx, session)
+})
+
 desc('Builds the binary for the platform of the server')
 task('native:build', async ({ host, config, logger, release, paths }: TaskContext) => {
   const { location } = nativeBuild()
   const request = { host, target: await targetOf(host), logger, verbose: verbosity(config) }
   if (location === 'remote') {
     await buildRemote(request, paths)
+    return
+  }
+  const session = buildContainerFor({ host, release })
+  if (session) {
+    await session.exec(toolchain().build(request.target, 'container').command)
     return
   }
   built.set(`${host.name}|${release}`, buildOnce(location, request))
@@ -70,6 +108,29 @@ task('native:build', async ({ host, config, logger, release, paths }: TaskContex
 desc('Uploads the locally built binary and its files to the release')
 task('native:upload', async ({ host, config, logger, release, paths }: TaskContext) => {
   if (nativeBuild().location === 'remote') return
+  const session = buildContainerFor({ host, release })
+  if (session) {
+    const { binary, files = [] } = toolchain()
+    await checkBinary(
+      { host, target: await targetOf(host), logger, verbose: verbosity(config) },
+      `${session.output}/${binary}`
+    )
+    for (const file of files) {
+      await session.exec(
+        `mkdir -p "$CATAPULT_OUT"/${q(posix.dirname(file))} && cp -a ${q(file)} "$CATAPULT_OUT"/${q(file)}`
+      )
+    }
+    await upload(
+      host,
+      { out: session.output, binary },
+      files,
+      paths.release,
+      logger,
+      verbosity(config),
+      session.output
+    )
+    return
+  }
   const pending = built.get(`${host.name}|${release}`)
   if (!pending) throw new Error('native:build must run before native:upload')
   await upload(

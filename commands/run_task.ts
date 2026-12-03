@@ -1,6 +1,7 @@
 import { args, flags } from '@adonisjs/ace'
 import { Context } from '../src/context.ts'
 import { hasTask, runTask, getTasks } from '../src/task.ts'
+import { closeBuildContainer } from '../src/task/container.ts'
 import { getCurrentRelease } from '../src/deployer.ts'
 import { BaseDeployCommand } from '../src/base_command.ts'
 
@@ -35,7 +36,11 @@ export default class RunTask extends BaseDeployCommand {
         this.exitCode = 1
         continue
       }
-      await runTask(this.taskName, { ...ctx, release: currentRelease }, host)
+      try {
+        await runTask(this.taskName, { ...ctx, release: currentRelease }, host)
+      } finally {
+        await closeBuildContainer({ release: currentRelease, host })
+      }
     }
   }
 }

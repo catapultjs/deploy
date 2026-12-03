@@ -24,6 +24,29 @@ type Logged = Run['calls'][number] & { env?: Record<string, string> }
 const tool = (run: Run, bin: string) => run.calls.filter((call) => call.bin === bin) as Logged[]
 
 test.group('laravel_rust', () => {
+  test('uploads project files packaged in the native build container', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: './container_build_tasks',
+        deploy: true,
+        files: PROJECT,
+        setup: sharedEnv,
+        store: { laravel_migrate: false, build: { location: 'container', image: 'builder/rust' } },
+        env: { CONTAINER_BUILD_RECIPE: 'laravel_rust' },
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.equal(
+          await readFile(
+            join(run.env.releasePath('web', R1), 'resources/views', 'generated.txt'),
+            'utf8'
+          ),
+          'prepared\n'
+        )
+      }
+    )
+  }).timeout(60_000)
+
   test('builds in a container with caches and delivers the binary and views', async ({
     assert,
   }) => {

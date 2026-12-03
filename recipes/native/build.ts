@@ -2,6 +2,8 @@
  * Native builds: locally, in a local container for the platform of the servers, or
  * on each server. Internal to the compiled-language recipes.
  */
+import { randomUUID } from 'node:crypto'
+import type { BuildContainer } from '../../src/task/container.ts'
 import { execa } from 'execa'
 import { open } from 'node:fs/promises'
 import { join, posix } from 'node:path'
@@ -58,7 +60,7 @@ function libcError(
   return null
 }
 
-async function checkBinary(request: Request, file: string): Promise<void> {
+export async function checkBinary(request: Request, file: string): Promise<void> {
   const handle = await open(file, 'r').catch(() => null)
   if (!handle) throw new Error(`[${request.host.name}] the build did not produce ${file}`)
   const header = Buffer.alloc(20)
@@ -137,6 +139,53 @@ export interface BuilderRun {
  * directory of $CATAPULT_OUT.
  */
 export async function runInBuilder(request: Request, run: BuilderRun): Promise<string> {
+  const builder = await configureBuilder(request, run)
+  await builder.execute([...run.commands, ...builder.ownership])
+  return builder.out
+}
+
+export async function startBuilder(
+  request: Request,
+  run: BuilderRun,
+  cwd = '/work'
+): Promise<BuildContainer> {
+  const builder = await configureBuilder(request, {
+    ...run,
+    outputSubdirectory: randomUUID(),
+  })
+  const { engine, args, image, out, inside, execute, ownership } = builder
+  const name = `catapult-build-${randomUUID()}`
+  const exec = async (command: string, directory = cwd) => {
+    const workdir = posix.resolve(cwd, directory)
+    await execute([command, ...ownership], ['exec', '-w', workdir, name])
+  }
+  const close = async () => {
+    try {
+      await execa(engine, ['exec', name, 'rm', '-rf', inside])
+    } finally {
+      await execa(engine, ['rm', '-f', name])
+    }
+  }
+  try {
+    await execa(engine, [
+      ...args,
+      '--detach',
+      '--name',
+      name,
+      image,
+      'sh',
+      '-c',
+      'exec sleep infinity',
+    ])
+    await execute(run.commands, ['exec', '-w', CONTAINER_ROOT, name])
+  } catch (error) {
+    await close().catch(() => undefined)
+    throw error
+  }
+  return { output: out, exec, close }
+}
+
+async function configureBuilder(request: Request, run: BuilderRun) {
   const config = nativeBuild()
   const root = process.cwd()
   const engine = await localEngine(config.engine ?? 'docker', config.engine)
@@ -189,25 +238,24 @@ export async function runInBuilder(request: Request, run: BuilderRun): Promise<s
     engine === 'docker' && process.platform === 'linux' && process.getuid && process.getgid
       ? `chown -R ${process.getuid()}:${process.getgid()} ${q(inside)}`
       : ''
-  const commands = [`mkdir -p ${q(inside)}`, ...run.commands]
-  if (owner) commands.push(owner)
-  args.push(image, 'sh', '-c', commands.join(' &&\n'))
-
   if (request.verbose >= Verbose.NORMAL) {
     request.logger.log(`    Container build · ${engine} · ${image} · ${platform}`)
   }
-  if (request.verbose >= Verbose.TRACE) {
-    for (const command of commands) request.logger.cmd(command)
+  async function execute(commands: string[], prefix = [...args, image]): Promise<void> {
+    const script = [`mkdir -p ${q(inside)}`, ...commands]
+    if (request.verbose >= Verbose.TRACE) {
+      for (const command of commands) request.logger.cmd(command)
+    }
+    const subprocess = execa(engine, [...prefix, 'sh', '-c', script.join(' &&\n')], { all: true })
+    if (request.verbose >= Verbose.DEBUG) subprocess.all?.pipe(process.stdout)
+    await subprocess.catch((error: unknown) => {
+      throw new Error(
+        `[${request.host.name}] build in ${image} failed: ${failureOutput(error) || (error as Error).message}`,
+        { cause: error }
+      )
+    })
   }
-  const subprocess = execa(engine, args, { all: true })
-  if (request.verbose >= Verbose.DEBUG) subprocess.all?.pipe(process.stdout)
-  await subprocess.catch((error: unknown) => {
-    throw new Error(
-      `[${request.host.name}] build in ${image} failed: ${failureOutput(error) || (error as Error).message}`,
-      { cause: error }
-    )
-  })
-  return out
+  return { engine, args, image, out, inside, execute, ownership: owner ? [owner] : [] }
 }
 
 async function buildContainer(tool: Toolchain, request: Request): Promise<LocalBuild> {

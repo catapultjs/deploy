@@ -162,6 +162,7 @@ Task steps run in their declared order:
 | `{ "cd": "path" }`                                    | Remote host     | Changes directory for consecutive remote commands. |
 | `{ "run": "command" }`                                | Remote host     | Runs a shell command over SSH.                     |
 | `{ "local": { "command": "...", "cwd": "..." } }`     | Local machine   | Runs a local shell command; `cwd` is optional.     |
+| `{ "container": { "command": "...", "cwd": "..." } }` | Build container | Runs in the active [build container](./recipes/nextjs#custom-tasks-in-the-build-container). `cwd` is optional. |
 | `{ "upload": { "local": "...", "remote": "..." } }`   | Local to remote | Uploads a file with SCP, a directory with tar.     |
 | `{ "download": { "remote": "...", "local": "..." } }` | Remote to local | Downloads a file or directory with SCP.            |
 

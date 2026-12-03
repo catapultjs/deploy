@@ -257,6 +257,20 @@ Must be called inside an `async` task callback.
 
 ---
 
+### `container(command, options?)`
+
+Executes a shell command inside the active build container from an async task. Place `deploy:prepare_build` before the task in a [custom container build pipeline](./recipes/nextjs#custom-tasks-in-the-build-container). Pending remote commands are flushed first.
+
+The command starts in the application directory, or at the project root for Laravel builds. Pass `{ cwd: 'path' }` to override it with a relative or absolute path inside the container.
+
+```typescript
+task('app:package', async () => {
+  await container('node deploy/package-standalone.mjs')
+})
+```
+
+---
+
 ### `upload(localPath, remotePath)`
 
 Uploads a local file or directory to the remote server. Flushes any queued `run()` commands first.

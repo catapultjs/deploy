@@ -4,7 +4,7 @@ description: Catapult changelog — release history and notable changes.
 
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 - Added `onBeforeRollback()` and `onRollback()` hooks so recipes can refuse an unusable rollback target before `current` is switched, and restart their own services after it. Both run for manual and automatic rollbacks, before the healthcheck
 - Added `recipes/compose` (experimental) to deploy a Compose stack with Docker or Podman. The image is built locally once for all hosts, streamed over SSH without registry, and pinned per release through a generated `compose.catapult.yml` override. Supports migrations before publication, readiness checks after `up` (including crash loops hidden by restart policies), automatic and manual rollback to the exact images of a release, and scoped image cleanup on the server and locally. Available in JSON configurations as `"compose"`
@@ -27,6 +27,13 @@ description: Catapult changelog — release history and notable changes.
 - Changed the `deploy failed` and `auto rollback failed` messages to show the error output of a failed remote command instead of the command itself
 - Fixed `cata deploy` reporting task failures (healthcheck, readiness) as SSH connection failures, and repeating the host name in error messages
 - Added `sshPipe()` to `@catapultjs/deploy/utils` to stream local data into the stdin of a remote command without buffering, with source and remote errors propagated
+- Made local container builds work with SELinux-enforcing Podman hosts by relabeling the project mount. Build logs show individual commands and warn when the target architecture requires emulation
+- Added `deploy:prepare_build` and the `container()` task helper for Next.js, AdonisJS, Laravel Go and Laravel Rust. Custom tasks, including declarative JSON `container` steps, can generate files or package artifacts in the same container as the build
+- Fixed Next.js and AdonisJS build caches to rebuild for each deployment and keep artifacts for different Node.js images separate. Node.js version checks now use standard semver range handling
+- Fixed rejected pipeline task placements so they leave the existing task order intact
+- Improved rollback errors to report when `current` already points to the restored release but a restart, rollback hook or healthcheck failed
+
+> Released at 2026-12-04
 
 ## 0.17.0
 

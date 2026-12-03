@@ -837,3 +837,13 @@ export default defineConfig({
 `deploy:install` (inserted by `nuxt`/`directus`) runs at the workspace root `{{release_path}}` by default — no override needed for standard monorepos.
 
 For first-time systemd setup, insert `systemd:install` before `deploy:publish` and `systemd:restart` after publication. Run setup, then deploy. Manual `cata task systemd:install` requires an existing current release. Installation overwrites configured unit files and requires permission to install them.
+
+
+## Custom tasks in build containers
+
+With `build.location: 'container'`, add `deploy:prepare_build` to opt into a persistent build container per host. Use `await container(command, { cwd? })` in TypeScript or a `{ "container": { "command": "..." } }` task step in JSON.
+
+- Next.js and AdonisJS: keep the recipe's Node.js check first, then place `deploy:prepare_build`, custom generation, `deploy:build` and custom packaging before `deploy:update_code`. Packaging can edit the assembled standalone directory or AdonisJS `build/`. Keep `deploy:shared` after upload.
+- Laravel Go and Rust: place `deploy:prepare_build` between `laravel:assets` and `native:build`. Use custom tasks before or after `native:build` and before `native:upload`. The binary is in `$CATAPULT_OUT`, and the included project files come from the container workspace.
+
+Catapult removes the container when the deployment ends, including on failure.

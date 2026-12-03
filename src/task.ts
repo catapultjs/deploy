@@ -3,6 +3,7 @@ import type { CatapultLogger } from './logger.ts'
 import { type TaskFn, TaskRunner } from './task/runner.ts'
 import { TaskStore } from './task/store.ts'
 import type { Verbose } from './enums.ts'
+import { buildContainerFor } from './task/container.ts'
 import { q } from './utils.ts'
 
 export type { TaskContext } from './task/runner.ts'
@@ -64,6 +65,15 @@ export function local(
   options: { cwd?: string; env?: Record<string, string> } = {}
 ): Promise<void> {
   return runner.local(command, options)
+}
+
+export async function container(command: string, options: { cwd?: string } = {}): Promise<void> {
+  const ctx = runner.get()
+  if (!ctx) throw new Error('container() must be called inside a task')
+  const session = buildContainerFor(ctx)
+  if (!session) throw new Error('container() requires an active build container')
+  await runner.flush()
+  await session.exec(command, options.cwd)
 }
 
 export function upload(localPath: string, remotePath: string): Promise<void> {

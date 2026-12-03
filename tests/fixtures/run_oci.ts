@@ -1,3 +1,6 @@
+import { writeSync } from 'node:fs'
+import { MemoryRenderer } from '@poppinss/cliui'
+import { CatapultLogger } from '../../src/logger.ts'
 import { set } from '../../index.ts'
 import '../../recipes/deploy/release.ts'
 import '../../recipes/deploy/publish.ts'
@@ -44,7 +47,18 @@ for (const release of [input.release, input.nextRelease]) {
   const taskContext = { ...ctx, release }
   Context.set(taskContext as never)
   for (const host of hosts) {
-    for (const name of input.tasks ?? []) await runTask(name, taskContext, host)
+    for (const name of input.tasks ?? []) {
+      const renderer = new MemoryRenderer()
+      const logger = new CatapultLogger()
+      logger.useRenderer(renderer)
+      try {
+        await runTask(name, taskContext, host, { logger })
+      } finally {
+        for (const { message, stream } of renderer.getLogs()) {
+          writeSync(stream === 'stderr' ? 2 : 1, message + '\n')
+        }
+      }
+    }
   }
 }
 Context.set(ctx as never)

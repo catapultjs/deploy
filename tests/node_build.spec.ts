@@ -27,6 +27,33 @@ const remoteNpm = (run: Run) =>
 const read = (file: string) => readFile(file, 'utf8')
 
 test.group('nextjs — build locations', () => {
+  test('runs custom tasks in the Next.js build container and always removes it', async ({
+    assert,
+  }) => {
+    for (const fail of [false, true]) {
+      await scenario(
+        {
+          recipe: './container_build_tasks',
+          deploy: true,
+          files: NEXT,
+          remotes: [{ name: 'web', arch: 'aarch64' }],
+          store: { build: { location: 'container' } },
+          env: fail ? { FAIL_CONTAINER_TASK: '1' } : {},
+        },
+        async (run) => {
+          assert.equal(run.exitCode === 0, !fail, run.stderr)
+          const builder = run.calls.find((call) => call.args.includes('--detach'))
+          assert.exists(builder)
+          const name = builder!.args[builder!.args.indexOf('--name') + 1]
+          assert.isTrue(run.calls.some((call) => call.args.join(' ') === `rm -f ${name}`))
+          const output = join(run.env.releasePath('web', R1), 'generated.txt')
+          if (fail) assert.isFalse(existsSync(output))
+          else assert.equal(await read(output), 'prepared\n')
+        }
+      )
+    }
+  }).timeout(60_000)
+
   test('keeps artifacts for different Node images on the same platform', async ({ assert }) => {
     await scenario(
       {
@@ -167,6 +194,25 @@ test.group('nextjs — build locations', () => {
 })
 
 test.group('adonisjs — build locations', () => {
+  test('uploads files packaged in the AdonisJS build container', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: './container_build_tasks',
+        deploy: true,
+        files: ADONIS,
+        store: { build: { location: 'container' } },
+        env: { CONTAINER_BUILD_RECIPE: 'adonisjs' },
+      },
+      async (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.equal(
+          await read(join(run.env.releasePath('web', R1), 'generated.txt')),
+          'prepared\n'
+        )
+      }
+    )
+  }).timeout(60_000)
+
   test('builds and installs production dependencies in a container', async ({ assert }) => {
     await scenario(
       {

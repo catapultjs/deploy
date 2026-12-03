@@ -65,6 +65,8 @@ Always write display output through `ctx.logger` (not `console.log`): the progra
 
 Template variables in `cd()`/`run()` strings: `{{release_path}}`, `{{current_path}}`, `{{shared_path}}`, `{{releases_path}}`, `{{base_path}}`, `{{release}}`.
 
+Use `await container(command, { cwd? })` inside an async task with an active build container. It flushes pending remote commands first, uses the build workspace by default, and shares files with subsequent build tasks. See the custom container build sequence in [recipes.md](recipes.md).
+
 Other DSL helpers: `local(command, { cwd?, env? })` runs on the local machine, `upload(localPath, remotePath)` / `download(remotePath, localPath)` transfer over SSH (`upload()` sends a directory as one tar stream, a file with SCP; `download()` uses SCP), `isVerbose(level)` checks verbosity.
 
 ## Hooks

@@ -8,7 +8,10 @@ import type { Host } from '../../src/types.ts'
 import type { CatapultLogger } from '../../src/logger.ts'
 import { q } from '../../src/utils.ts'
 import { nativeBuild } from '../native/config.ts'
-import { runInBuilder } from '../native/build.ts'
+import { registerBuildContainer } from '../../src/task/container.ts'
+import type { TaskContext } from '../../src/task.ts'
+import { posix } from 'node:path'
+import { runInBuilder, startBuilder } from '../native/build.ts'
 import { targetOf } from '../native/target.ts'
 import { serverNodeVersion } from './engines.ts'
 
@@ -68,16 +71,8 @@ export async function nodeContainerBuild(build: NodeBuild): Promise<string> {
   const builds = buildCache(build.release)
   let pending = builds.get(key)
   if (!pending) {
-    const excludes = ['node_modules', '.catapult', ...build.exclude]
-      .map((path) => `--exclude=${q(`./${path}`)}`)
-      .join(' ')
     const command = [
-      'rm -rf /work',
-      'mkdir -p /work',
-      `tar -C /src ${excludes} -cf - . | tar -C /work -xf -`,
-      'cd /work',
-      // pnpm and yarn come with corepack.
-      '(corepack enable >/dev/null 2>&1 || true)',
+      ...workspace(build.exclude),
       'rm -rf "$CATAPULT_OUT"',
       'mkdir -p "$CATAPULT_OUT"',
       ...build.script,
@@ -96,4 +91,39 @@ export async function nodeContainerBuild(build: NodeBuild): Promise<string> {
     pending.catch(() => builds.delete(key))
   }
   return pending
+}
+
+function workspace(exclude: string[]): string[] {
+  const excludes = ['node_modules', '.catapult', ...exclude]
+    .map((path) => `--exclude=${q(`./${path}`)}`)
+    .join(' ')
+  return [
+    'rm -rf /work',
+    'mkdir -p /work',
+    `tar -C /src ${excludes} -cf - . | tar -C /work -xf -`,
+    'cd /work',
+    '(corepack enable >/dev/null 2>&1 || true)',
+  ]
+}
+
+export async function prepareNodeContainer(
+  ctx: TaskContext,
+  name: string,
+  app: string,
+  exclude: string[],
+  install: string
+): Promise<void> {
+  const target = await targetOf(ctx.host)
+  const image = nativeBuild().image ?? `node:${await nodeMajor(ctx.host)}-bookworm`
+  const session = await startBuilder(
+    { host: ctx.host, target, logger: ctx.logger, verbose: ctx.config.verbose ?? 0 },
+    {
+      image,
+      commands: [...workspace(exclude), install],
+      caches: { npm: '/root/.npm' },
+      cacheName: name,
+    },
+    posix.join('/work', app)
+  )
+  registerBuildContainer(ctx, session)
 }

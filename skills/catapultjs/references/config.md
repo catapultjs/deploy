@@ -112,10 +112,11 @@ A task is either an array of steps or `{ "description": "...", "steps": [...] }`
 
 - `{ "cd": "..." }` and `{ "run": "..." }` execute remotely.
 - `{ "local": { "command": "...", "cwd": "..." } }` executes locally; `cwd` is optional.
+- `{ "container": { "command": "...", "cwd": "..." } }` runs a command inside the active build container; `cwd` is optional.
 - `{ "upload": { "local": "...", "remote": "..." } }` uploads a file with SCP, a directory as a tar stream over SSH.
 - `{ "download": { "remote": "...", "local": "..." } }` downloads with SCP.
 
-Local, upload and download steps flush the current remote command batch. Repeat `{ "cd": "..." }` before later remote `{ "run": "..." }` steps when a task mixes remote commands with local or transfer steps.
+Local, container, upload and download steps flush the current remote command batch. Repeat `{ "cd": "..." }` before later remote `{ "run": "..." }` steps when a task mixes remote commands with local or transfer steps.
 
 Remote commands and paths support Catapult placeholders such as `{{release_path}}`, `{{current_path}}` and `{{shared_path}}`. Declaring a task registers it but does not insert it into the deploy pipeline.
 

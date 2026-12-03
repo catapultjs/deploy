@@ -8,6 +8,7 @@ export type JsonValue =
 export type JsonTaskStep =
   | { cd: string }
   | { run: string }
+  | { container: { command: string; cwd?: string } }
   | { local: { command: string; cwd?: string } }
   | { upload: { local: string; remote: string } }
   | { download: { remote: string; local: string } }
@@ -141,6 +142,10 @@ const exactObject = (
 const taskStepSchemas: AnySchemaObject[] = [
   exactObject({ cd: nonEmptyString }, ['cd']),
   exactObject({ run: nonEmptyString }, ['run']),
+  exactObject(
+    { container: exactObject({ command: nonEmptyString, cwd: nonEmptyString }, ['command']) },
+    ['container']
+  ),
   exactObject(
     {
       local: exactObject(

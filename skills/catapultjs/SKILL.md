@@ -2,7 +2,7 @@
 name: catapultjs
 description: Work with Catapult (@catapultjs/deploy), the SSH deployment tool for Node.js. Use when creating or updating TypeScript, JavaScript or JSON deploy configs, writing recipes or deployment tasks, customizing the deploy pipeline, or scripting deployments with the programmatic API (Catapult class).
 metadata:
-  version: '2026-11-25.1'
+  version: '2026-12-04.1'
 ---
 
 # Catapult (@catapultjs/deploy)

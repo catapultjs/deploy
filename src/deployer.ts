@@ -1,6 +1,7 @@
 import type { Host, DeployContext, Hooks, HookContext } from './types.ts'
 import { Verbose } from './enums.ts'
 import { q, getPaths, ssh, elapsed, isSshConnectionError, sshErrorMessage } from './utils.ts'
+import { closeBuildContainer } from './task/container.ts'
 import { runTask } from './task.ts'
 import { get } from './store.ts'
 import { getPipeline } from './pipeline.ts'
@@ -264,6 +265,10 @@ export async function deployHost(
     if (locked) await runTask('deploy:unlock', ctx, host)
     throw error
   } finally {
-    await runHook(ctx, 'afterHostDeploy', { host })
+    try {
+      await closeBuildContainer({ release: ctx.release, host })
+    } finally {
+      await runHook(ctx, 'afterHostDeploy', { host })
+    }
   }
 }

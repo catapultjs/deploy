@@ -1,3 +1,4 @@
+import { closeBuildContainer } from './task/container.ts'
 import { EventEmitter } from 'node:events'
 import { MemoryRenderer } from '@poppinss/cliui'
 import type { Config, DeployContext, Host, TaskName } from './types.ts'
@@ -201,6 +202,8 @@ export class Catapult extends EventEmitter {
       } catch (error) {
         this.emit('task:error', { host: host.name, task: name, error })
         throw error
+      } finally {
+        await closeBuildContainer({ release: currentRelease, host })
       }
       this.emit('task:done', { host: host.name, task: name })
 

@@ -5,7 +5,7 @@
  * built locally or in a local container of the server platform (build.location).
  */
 import { access, cp, mkdir } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, posix, relative, resolve, sep } from 'node:path'
 import {
   type TaskContext,
   task,
@@ -16,6 +16,8 @@ import {
   cd,
   after,
   before,
+  inPipeline,
+  getPipeline,
   local,
   upload,
   pmExec,
@@ -24,12 +26,19 @@ import {
 } from '../index.ts'
 import { q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { buildExports, createBuildCache, nodeContainerBuild } from './node/container.ts'
+import { buildContainerFor } from '../src/task/container.ts'
+import {
+  buildExports,
+  createBuildCache,
+  nodeContainerBuild,
+  prepareNodeContainer,
+} from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
 
 declare module '../src/types.ts' {
   interface TaskRegistry {
     'nextjs:prepare': true
+    'deploy:prepare_build': true
   }
 }
 
@@ -115,27 +124,51 @@ async function buildLocally(): Promise<string> {
 }
 
 /** Builds in a Node.js image of the server platform: native modules match the server. */
-async function buildInContainer(ctx: TaskContext): Promise<string> {
+function containerApp(): string {
   const app = relative(process.cwd(), resolve(get<string>('nextjs_path', ''))) || '.'
   if (app.startsWith('..'))
     throw new Error('nextjs_path must be inside the project to build in a container')
+  return app.split(sep).join('/')
+}
+
+desc('Prepares the build container and installs build dependencies')
+task('deploy:prepare_build', async (ctx: TaskContext) => {
+  if (nativeBuild().location !== 'container' || buildContainerFor(ctx)) return
+  const app = containerApp()
   const commands = pmCommands(ctx.config.packageManager ?? 'npm')
+  await prepareNodeContainer(ctx, 'nextjs', app, [posix.join(app, '.next')], commands.install)
+})
+
+async function buildInContainer(ctx: TaskContext): Promise<string> {
+  const app = containerApp()
+  const commands = pmCommands(ctx.config.packageManager ?? 'npm')
+  const script = [
+    commands.exec('next build'),
+    'mkdir -p "$CATAPULT_OUT/app"',
+    'cp -a .next "$CATAPULT_OUT/app/.next"',
+    'if [ -d public ]; then cp -a public "$CATAPULT_OUT/app/"; fi',
+    'if [ -f ecosystem.config.cjs ]; then cp ecosystem.config.cjs "$CATAPULT_OUT/app/"; fi',
+  ]
+  const session = buildContainerFor(ctx)
+  if (session) {
+    await session.exec(script.join(' &&\n'))
+    const exportedApp = join(session.output, 'app')
+    const path = relative(exportedApp, standalone(exportedApp)).split(sep).join('/')
+    if (!path || path === '..' || path.startsWith('../')) {
+      throw new Error('nextjs_out_path must be inside the project app directory')
+    }
+    const output = await assemble(exportedApp)
+    await session.exec(`cp -a "$CATAPULT_OUT/app"/${q(path)}/. ${q(path)}/`)
+    return output
+  }
   const out = await nodeContainerBuild({
     release: ctx.release,
     host: ctx.host,
     logger: ctx.logger,
     verbose: ctx.config.verbose ?? 0,
     name: 'nextjs',
-    exclude: [join(app, '.next')],
-    script: [
-      commands.install,
-      `cd ${q(app)}`,
-      commands.exec('next build'),
-      'mkdir -p "$CATAPULT_OUT/app"',
-      'cp -a .next "$CATAPULT_OUT/app/.next"',
-      'if [ -d public ]; then cp -a public "$CATAPULT_OUT/app/"; fi',
-      'if [ -f ecosystem.config.cjs ]; then cp ecosystem.config.cjs "$CATAPULT_OUT/app/"; fi',
-    ],
+    exclude: [posix.join(app, '.next')],
+    script: [commands.install, `cd ${q(app)}`, ...script],
   })
   return assemble(join(out, 'app'))
 }
@@ -192,7 +225,15 @@ export function useStandaloneTasks(): void {
   })
   desc('Uploads the Next.js standalone server')
   task('deploy:update_code', async (ctx: TaskContext) => {
-    await deliver(ctx, await builtArtifact(ctx))
+    const output = await builtArtifact(ctx)
+    const session = buildContainerFor(ctx)
+    if (session) {
+      const path = relative(join(session.output, 'app'), output).split(sep).join('/')
+      await session.exec(
+        `rm -rf "$CATAPULT_OUT/app"/${q(path)} && cp -a ${q(path)} "$CATAPULT_OUT/app"/${q(path)}`
+      )
+    }
+    await deliver(ctx, output)
   })
   desc('Nothing to install: the standalone server includes its dependencies')
   task('deploy:install', () => {})
@@ -209,7 +250,19 @@ task('nextjs:prepare', async (ctx: TaskContext) => {
   // Registered at run time: with a server build, deploy:update_code stays the one of
   // the core, git or rsync recipe.
   useStandaloneTasks()
-  await artifact(ctx)
+  if (nativeBuild().location === 'container' && inPipeline('deploy:prepare_build')) {
+    const pipeline = getPipeline()
+    const prepare = pipeline.indexOf('deploy:prepare_build')
+    const build = pipeline.indexOf('deploy:build')
+    const uploadIndex = pipeline.indexOf('deploy:update_code')
+    if (!(prepare < build && build < uploadIndex)) {
+      throw new Error(
+        'build containers require deploy:prepare_build, deploy:build and deploy:update_code in that order'
+      )
+    }
+  } else {
+    await artifact(ctx)
+  }
 })
 
 before('deploy:lock', 'nextjs:prepare')

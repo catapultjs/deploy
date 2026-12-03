@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { Ajv, type ErrorObject } from 'ajv'
 import { before, after, remove, setPipeline, getPipeline } from '../../pipeline.ts'
-import { cd, desc, download, hasTask, local, run, task, upload } from '../../task.ts'
+import { cd, container, desc, download, hasTask, local, run, task, upload } from '../../task.ts'
 import { set } from '../../store.ts'
 import { defineConfig } from '../../define_config.ts'
 import {
@@ -84,6 +84,8 @@ async function executeStep(step: JsonTaskStep): Promise<void> {
     cd(step.cd)
   } else if ('run' in step) {
     run(step.run)
+  } else if ('container' in step) {
+    await container(step.container.command, { cwd: step.container.cwd })
   } else if ('local' in step) {
     await local(step.local.command, { cwd: step.local.cwd })
   } else if ('upload' in step) {

@@ -45,6 +45,7 @@ test.group('JSON config — schema', () => {
       description: 'Builds the application',
       steps: [
         { local: { command: 'npm run build', cwd: './frontend' } },
+        { container: { command: 'npm run package', cwd: '/work/frontend' } },
         { upload: { local: './dist/.', remote: '{{release_path}}' } },
         { download: { remote: '{{current_path}}/.env', local: './.env.backup' } },
       ],
