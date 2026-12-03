@@ -7,6 +7,16 @@ export interface BuildContainer {
   close(): Promise<void>
 }
 
+const deploying = new Set<string>()
+
+export function startBuildScope(ctx: Pick<TaskContext, 'release' | 'host'>): void {
+  deploying.add(key(ctx))
+}
+
+export function hasBuildScope(ctx: Pick<TaskContext, 'release' | 'host'>): boolean {
+  return deploying.has(key(ctx))
+}
+
 const sessions = new Map<string, BuildContainer>()
 
 function key(ctx: Pick<TaskContext, 'release' | 'host'>): string {
@@ -25,6 +35,7 @@ export async function closeBuildContainer(
   ctx: Pick<TaskContext, 'release' | 'host'>
 ): Promise<void> {
   const id = key(ctx)
+  deploying.delete(id)
   const session = sessions.get(id)
   sessions.delete(id)
   try {

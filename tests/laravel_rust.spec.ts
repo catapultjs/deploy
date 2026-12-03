@@ -78,7 +78,13 @@ test.group('laravel_rust', () => {
           assert.include(build.args, volume)
         }
         assert.include(build.args, 'CARGO_TARGET_DIR=/cargo-target')
-        assert.include(build.args.at(-1), 'cargo build --release --locked')
+        assert.isTrue(
+          run.calls.some(
+            (call) =>
+              call.args[0] === 'exec' &&
+              call.args.at(-1)?.includes('cargo build --release --locked')
+          )
+        )
 
         const release = run.env.releasePath('web', R1)
         assert.equal(elfPlatform(await readFile(join(release, 'demo'))), 'linux/amd64')

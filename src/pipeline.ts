@@ -28,6 +28,16 @@ export function before(existing: TaskName, newTask: TaskName): void {
   pipeline.before(existing, newTask)
 }
 
+/** @internal — uses a different default placement while preserving subsequent task hooks. */
+export function alternateBefore(existing: TaskName, name: TaskName, active: () => boolean): void {
+  pipeline.alternateBefore(existing, name, active)
+}
+
+/** @internal — omits a recipe task unless the user places it explicitly. */
+export function omitByDefault(name: TaskName, when: () => boolean): void {
+  pipeline.omitByDefault(name, when)
+}
+
 /** Inserts a task after an existing one in the pipeline. */
 export function after(existing: TaskName, newTask: TaskName): void {
   pipeline.after(existing, newTask)
@@ -35,7 +45,7 @@ export function after(existing: TaskName, newTask: TaskName): void {
 
 /** Returns true if the task is present in the pipeline. */
 export function inPipeline(name: TaskName): boolean {
-  return pipeline.has(name)
+  return pipeline.get().includes(name)
 }
 
 /** Removes a task from the pipeline. */

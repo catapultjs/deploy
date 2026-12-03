@@ -59,13 +59,13 @@ Set `build.location` to choose where the application is built:
 set('build', { location: 'container' })
 ```
 
-With `local` and `container`, Catapult builds before the lock, copies `package.json`, the lock file, `.npmrc`, `pnpm-workspace.yaml` and `ecosystem.config.cjs` into `build/` with a `tmp/` directory, and uploads it as the release: no transfer recipe and no build run on the server. Migrations run from the release as usual.
+With `local` and `container`, Catapult builds before the upload, copies `package.json`, the lock file, `.npmrc`, `pnpm-workspace.yaml` and `ecosystem.config.cjs` into `build/` with a `tmp/` directory, and uploads it as the release: no transfer recipe and no build run on the server. Migrations run from the release as usual.
 
 **`local`** installs the production dependencies in `build/` on this machine, then uploads `source_path` (`<adonisjs_path>/build/.` by default): the server no longer runs the package manager. Native modules are then built for this machine: from macOS, or for a server of another architecture, use `container`. In CI on a Linux x64 runner, `local` suits Linux x64 servers (see [CI/CD](/guide/ci-cd#build-in-ci)).
 
 **`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server, runs `node ace build`, then installs the production dependencies in `build/`: native modules match the server, which no longer runs the package manager. Your `node_modules` and `build/` are not touched. Set `build.image` or `build.engine` as for [`nextjs`](./nextjs#build-location).
 
-With a custom container pipeline, use [`deploy:prepare_build` and `container()`](./nextjs#custom-tasks-in-the-build-container), keeping `adonisjs:prepare` before container preparation. Run generation tasks before `deploy:build` and packaging tasks after it. Packaging commands can modify `build/` before `deploy:update_code` uploads it.
+With `build.location: 'container'`, `adonisjs:prepare` opens the build container and installs dependencies. Attach [`container()` tasks](./nextjs#custom-tasks-in-the-build-container) before `deploy:build` to generate files or after it to check or modify `build/`. The recipe uploads the result after those tasks and skips the default `deploy:install` step, since the artifact already includes production dependencies.
 
 When the build machine and server use different CPU architectures, the container engine must support executing the server architecture. See [Building for another CPU architecture](./nextjs#building-for-another-cpu-architecture) for the Podman setup on Fedora and a test to run before deploying.
 

@@ -1,7 +1,7 @@
 import type { Host, DeployContext, Hooks, HookContext } from './types.ts'
 import { Verbose } from './enums.ts'
 import { q, getPaths, ssh, elapsed, isSshConnectionError, sshErrorMessage } from './utils.ts'
-import { closeBuildContainer } from './task/container.ts'
+import { closeBuildContainer, startBuildScope } from './task/container.ts'
 import { runTask } from './task.ts'
 import { get } from './store.ts'
 import { getPipeline } from './pipeline.ts'
@@ -229,6 +229,7 @@ export async function deployHost(
 
   await runHook(ctx, 'beforeHostDeploy', { host })
 
+  startBuildScope({ release: ctx.release, host })
   try {
     const verbose = ctx.config.verbose ?? 0
     for (const taskName of getPipeline()) {

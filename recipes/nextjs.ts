@@ -17,6 +17,7 @@ import {
   after,
   before,
   inPipeline,
+  alternateBefore,
   getPipeline,
   local,
   upload,
@@ -26,7 +27,7 @@ import {
 } from '../index.ts'
 import { q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
-import { buildContainerFor } from '../src/task/container.ts'
+import { buildContainerFor, hasBuildScope } from '../src/task/container.ts'
 import {
   buildExports,
   createBuildCache,
@@ -132,12 +133,13 @@ function containerApp(): string {
 }
 
 desc('Prepares the build container and installs build dependencies')
-task('deploy:prepare_build', async (ctx: TaskContext) => {
+async function prepareContainer(ctx: TaskContext): Promise<void> {
   if (nativeBuild().location !== 'container' || buildContainerFor(ctx)) return
   const app = containerApp()
   const commands = pmCommands(ctx.config.packageManager ?? 'npm')
   await prepareNodeContainer(ctx, 'nextjs', app, [posix.join(app, '.next')], commands.install)
-})
+}
+task('deploy:prepare_build', prepareContainer)
 
 async function buildInContainer(ctx: TaskContext): Promise<string> {
   const app = containerApp()
@@ -239,9 +241,7 @@ export function useStandaloneTasks(): void {
   task('deploy:install', () => {})
 }
 
-desc(
-  'Checks the Node.js version of the server, then builds the standalone server with build.location local or container'
-)
+desc('Checks the server Node.js version and prepares the standalone build')
 task('nextjs:prepare', async (ctx: TaskContext) => {
   await checkNodeRequirements(ctx.host, ctx.logger, resolve(get<string>('nextjs_path', '')), [
     'next',
@@ -250,16 +250,18 @@ task('nextjs:prepare', async (ctx: TaskContext) => {
   // Registered at run time: with a server build, deploy:update_code stays the one of
   // the core, git or rsync recipe.
   useStandaloneTasks()
-  if (nativeBuild().location === 'container' && inPipeline('deploy:prepare_build')) {
+  if (
+    nativeBuild().location === 'container' &&
+    (hasBuildScope(ctx) || inPipeline('deploy:prepare_build'))
+  ) {
     const pipeline = getPipeline()
     const prepare = pipeline.indexOf('deploy:prepare_build')
     const build = pipeline.indexOf('deploy:build')
     const uploadIndex = pipeline.indexOf('deploy:update_code')
-    if (!(prepare < build && build < uploadIndex)) {
-      throw new Error(
-        'build containers require deploy:prepare_build, deploy:build and deploy:update_code in that order'
-      )
+    if (!(prepare < build && build >= 0 && build < uploadIndex)) {
+      throw new Error('container builds require deploy:build before deploy:update_code')
     }
+    if (prepare === -1) await prepareContainer(ctx)
   } else {
     await artifact(ctx)
   }
@@ -268,3 +270,4 @@ task('nextjs:prepare', async (ctx: TaskContext) => {
 before('deploy:lock', 'nextjs:prepare')
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
+alternateBefore('deploy:update_code', 'deploy:build', () => nativeBuild().location === 'container')

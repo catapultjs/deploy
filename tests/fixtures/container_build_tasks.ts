@@ -1,4 +1,7 @@
-import { before, after, container, setPipeline, task } from '../../index.ts'
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { loadJsonConfig } from '../../src/config/json/loader.ts'
+import { before, after, container, getPipeline, remove, task } from '../../index.ts'
 
 const recipe = process.env.CONTAINER_BUILD_RECIPE ?? 'nextjs'
 await import(`../../recipes/${recipe}.ts`)
@@ -20,18 +23,31 @@ task('test:package', async () => {
   if (process.env.FAIL_CONTAINER_TASK) await container('exit 23')
 })
 
-if (recipe.startsWith('laravel_')) {
-  before('native:build', 'deploy:prepare_build')
-  after('deploy:prepare_build', 'test:generate')
-  after('native:build', 'test:package')
+const build = recipe.startsWith('laravel_') ? 'native:build' : 'deploy:build'
+if (recipe === 'adonisjs') {
+  await writeFile(
+    'container-task-config.json',
+    JSON.stringify({
+      version: 1,
+      recipes: ['adonisjs'],
+      config: { hosts: [{ name: 'web', ssh: 'deploy@web', deployPath: '/srv/app' }] },
+      store: { build: { location: 'container' } },
+      tasks: {
+        'test:check-ssr': [
+          {
+            container: {
+              command: 'test -f build/package.json && echo prepared > build/generated.txt',
+            },
+          },
+        ],
+      },
+      after: { 'deploy:build': 'test:check-ssr' },
+    })
+  )
+  await loadJsonConfig('container-task-config.json')
+  assert.ok(!getPipeline().includes('deploy:install'))
+  remove('ace:migration:run')
 } else {
-  setPipeline([
-    `${recipe}:prepare`,
-    'deploy:prepare_build',
-    'test:generate',
-    'deploy:build',
-    'test:package',
-    'deploy:release',
-    'deploy:update_code',
-  ])
+  before(build, 'test:generate')
+  after(build, 'test:package')
 }

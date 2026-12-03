@@ -841,9 +841,9 @@ For first-time systemd setup, insert `systemd:install` before `deploy:publish` a
 
 ## Custom tasks in build containers
 
-With `build.location: 'container'`, add `deploy:prepare_build` to opt into a persistent build container per host. Use `await container(command, { cwd? })` in TypeScript or a `{ "container": { "command": "..." } }` task step in JSON.
+With `build.location: 'container'`, the default pipeline opens a build container per host. Use `await container(command, { cwd? })` in TypeScript or a `{ "container": { "command": "..." } }` task step in JSON.
 
-- Next.js and AdonisJS: keep the recipe's Node.js check first, then place `deploy:prepare_build`, custom generation, `deploy:build` and custom packaging before `deploy:update_code`. Packaging can edit the assembled standalone directory or AdonisJS `build/`. Keep `deploy:shared` after upload.
-- Laravel Go and Rust: place `deploy:prepare_build` between `laravel:assets` and `native:build`. Use custom tasks before or after `native:build` and before `native:upload`. The binary is in `$CATAPULT_OUT`, and the included project files come from the container workspace.
+- Next.js and AdonisJS: attach custom generation before `deploy:build` and packaging after it. The recipe prepares the container and runs the build before `deploy:update_code`. Packaging can edit the assembled standalone directory or AdonisJS `build/`. Keep `deploy:shared` after upload. AdonisJS skips the default `deploy:install` step in container builds because the artifact includes production dependencies.
+- Laravel Go and Rust: the recipe prepares the container between `laravel:assets` and `native:build`. Use custom tasks before or after `native:build` and before `native:upload`. The binary is in `$CATAPULT_OUT`, and the included project files come from the container workspace.
 
 Catapult removes the container when the deployment ends, including on failure.

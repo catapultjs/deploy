@@ -161,6 +161,7 @@ initPipeline([
   'laravel:code',
   'deploy:shared',
   'laravel:assets',
+  'deploy:prepare_build',
   'native:build',
   'native:upload',
   'laravel:migrate',

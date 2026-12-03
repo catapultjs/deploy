@@ -83,7 +83,7 @@ Set `build.location` to choose where the application is built:
 set('build', { location: 'container' })
 ```
 
-With `local` and `container`, Catapult builds before the lock, copies `.next/static`, `public` and an optional `ecosystem.config.cjs` next to the standalone `server.js`, and uploads the standalone output as the release: no transfer recipe, no install and no build run on the server. Run the server from the release root (`script: 'server.js'` with PM2).
+With `local` and `container`, Catapult builds before the upload, copies `.next/static`, `public` and an optional `ecosystem.config.cjs` next to the standalone `server.js`, and uploads the standalone output as the release: no transfer recipe, no install and no build run on the server. Run the server from the release root (`script: 'server.js'` with PM2).
 
 **`local`** uploads the dependencies traced from your `node_modules`. Native modules (`sharp`, `bcrypt`, `better-sqlite3`) installed on macOS or for another architecture then fail on the server: use `container` instead.
 
@@ -108,32 +108,22 @@ Before building, in every location, Catapult checks the Node.js version of the s
 
 ### Custom tasks in the build container
 
-With `build.location: 'container'`, add `deploy:prepare_build` to the pipeline to keep a build container open for custom tasks. It copies the project into the container and installs dependencies before your first command. Keep the tasks in this order:
+With `build.location: 'container'`, `nextjs:prepare` checks the server Node.js version, opens the build container and installs dependencies. The recipe runs `deploy:build` before `deploy:update_code`, so custom tasks can generate files before the build or modify the assembled standalone output after it.
 
-1. `nextjs:prepare` checks the server Node.js version.
-2. `deploy:prepare_build` starts the container.
-3. Your preparation tasks run via `await container(command)`, imported from `@catapultjs/deploy`.
-4. `deploy:build` builds and assembles the standalone output.
-5. Your packaging tasks can modify `.next/standalone` in the same container.
-6. `deploy:update_code` exports the result to the release. Run `deploy:shared` after the upload.
-
-For the default pipeline, the following JSON placement moves the build and its custom tasks before the upload. Define the two custom tasks in `tasks` and keep any existing migration or restart placements.
+Use `await container(command)`, imported from `@catapultjs/deploy`, in a TypeScript task. In JSON, register a task with a `container` step and attach it to the build:
 
 ```json
 {
-  "before": {
-    "deploy:update_code": ["deploy:prepare_build", "app:generate", "deploy:build", "app:package"]
-  }
+  "tasks": {
+    "app:package": [{ "container": { "command": "node deploy/package-standalone.mjs" } }]
+  },
+  "after": { "deploy:build": "app:package" }
 }
 ```
 
-Keep the other deployment tasks, including release creation before upload. This is the JSON form of a task step:
+Commands start in the configured application directory. Set `cwd` to run a command in a different directory inside the container. Every host gets its own session. Catapult removes it at the end of the deployment, including when a task fails.
 
-```json
-{ "container": { "command": "node deploy/package-standalone.mjs" } }
-```
-
-Commands start in the configured application directory. Set `cwd` to run a command in a different directory inside the container. Every host gets its own session when this task is in the pipeline. Catapult removes the container after the deployment, including when a task fails.
+If you replace the pipeline completely, keep `nextjs:prepare` before the build tasks and `deploy:update_code` after them. You can place `deploy:prepare_build` explicitly to choose when the container starts.
 
 ### Building for another CPU architecture
 
