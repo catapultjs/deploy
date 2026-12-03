@@ -14,7 +14,7 @@ import { withBase } from 'vitepress'
         <h1 class="hero__title">
           <span class="hero__title-main">Catapult JS</span>
         </h1>
-        <p class="hero__tagline">Deploy Node.js applications over SSH.</p>
+        <p class="hero__tagline">Deploy your applications over SSH.</p>
         <div class="hero__actions">
           <a :href="withBase('/guide/getting-started')" class="btn btn--primary">Get Started</a>
           <a href="https://github.com/catapultjs/deploy" class="btn btn--secondary" target="_blank">
@@ -39,8 +39,8 @@ import { withBase } from 'vitepress'
           <div class="feature-card__icon">⚡</div>
           <h3>SSH-based</h3>
           <p>
-            Deploy directly over SSH. No agents, no containers, no server-side dependencies, just a
-            remote shell.
+            Deploy directly over SSH. No agents, no server-side dependencies, just a remote shell.
+            Containers stay optional.
           </p>
         </div>
         <div class="feature-card">

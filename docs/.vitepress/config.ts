@@ -3,7 +3,7 @@ import { buildAgentMarkdown } from './agent_markdown.js'
 
 const siteUrl = 'https://catapultjs.com'
 const siteDescription =
-  'Deploy Node.js applications over SSH with a composable task pipeline, auto-rollback, and multi-server support. No agents, no containers, no server dependencies.'
+  'Deploy your applications over SSH with a composable task pipeline, auto-rollback, and multi-server support. No agents, no server dependencies, containers optional.'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
@@ -42,9 +42,7 @@ export default defineConfig({
   transformHead({ pageData }) {
     const head: HeadConfig[] = []
 
-    const title = pageData.title
-      ? `${pageData.title} | Catapult`
-      : 'Catapult — SSH Deployment for Node.js'
+    const title = pageData.title ? `${pageData.title} | Catapult` : 'Catapult — SSH Deployment Tool'
 
     const description = (pageData.frontmatter.description as string | undefined) || siteDescription
 
