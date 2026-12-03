@@ -4,8 +4,7 @@
  * Builds and deploys a Next.js app: on the server (default), or as a standalone server
  * built locally or in a local container of the server platform (build.location).
  */
-import { access, cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { access, cp, mkdir } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import {
   type TaskContext,
@@ -22,8 +21,7 @@ import {
   pmExec,
   pmCommands,
 } from '../index.ts'
-import type { Host, Paths } from '../src/types.ts'
-import { q, ssh } from '../src/utils.ts'
+import { q } from '../src/utils.ts'
 import { nativeBuild } from './native/config.ts'
 import { nodeContainerBuild } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
@@ -152,27 +150,17 @@ async function builtArtifact(ctx: TaskContext): Promise<string> {
   return standalone(resolve(get<string>('nextjs_path', '')))
 }
 
-/** Uploads the standalone output to the release, as files or as one archive. */
-async function deliver(host: Host, paths: Paths, output: string): Promise<void> {
-  if (!get<boolean>('nextjs_upload_archive', false)) {
-    await upload(`${output}/.`, paths.release)
-    return
+let archiveWarned = false
+
+/** Uploads the standalone output to the release, as one tar stream (core upload). */
+async function deliver(ctx: TaskContext, output: string): Promise<void> {
+  if (get<boolean>('nextjs_upload_archive', false) && !archiveWarned) {
+    archiveWarned = true
+    ctx.logger.warning(
+      'nextjs_upload_archive is deprecated and ignored: the standalone output is already sent as one compressed stream'
+    )
   }
-  const temporary = await mkdtemp(join(tmpdir(), 'catapult-nextjs-'))
-  const archive = join(temporary, 'release.tar.gz')
-  const remoteArchive = `${paths.cataConfig}/nextjs-${paths.release.split('/').at(-1)}.tar.gz`
-  try {
-    await local(`tar -czf ${q(archive)} -C ${q(output)} .`)
-    await ssh(host, `set -e\nmkdir -p ${q(paths.cataConfig)}`)
-    try {
-      await upload(archive, remoteArchive)
-      await ssh(host, `set -e\ntar -xzf ${q(remoteArchive)} -C ${q(paths.release)}`)
-    } finally {
-      await ssh(host, `set -e\nrm -f ${q(remoteArchive)}`)
-    }
-  } finally {
-    await rm(temporary, { recursive: true, force: true })
-  }
+  await upload(`${output}/.`, ctx.paths.release)
 }
 
 /**
@@ -186,7 +174,7 @@ export function useStandaloneTasks(): void {
   })
   desc('Uploads the Next.js standalone server')
   task('deploy:update_code', async (ctx: TaskContext) => {
-    await deliver(ctx.host, ctx.paths, await builtArtifact(ctx))
+    await deliver(ctx, await builtArtifact(ctx))
   })
   desc('Nothing to install: the standalone server includes its dependencies')
   task('deploy:install', () => {})

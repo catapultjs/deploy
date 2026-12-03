@@ -499,7 +499,6 @@ Additional options supported by the package:
 | `nextjs_path` | `string` | `''` for local builds; remote recipe initializes from `source_path` | [Next.js](./recipes/nextjs), [local](./recipes/nextjs_local) |
 | `nextjs_out_path` | `string` | `.next/standalone` (remote recipe uses a trailing slash) | [Next.js local](./recipes/nextjs_local) |
 | `nextjs_server_path` | `string` | `server.js`, relative to standalone output | [Next.js local](./recipes/nextjs_local) |
-| `nextjs_upload_archive` | `boolean` | `false` | [Next.js local](./recipes/nextjs_local) |
 | `systemd_services` | `string[]` | Non-empty list; overrides `systemd_service` | [systemd](./recipes/systemd) |
 | `systemd_unit_files` | `string[]` | `[]`; local `.service` files for installation | [systemd](./recipes/systemd) |
 | `caddy_config_path` | `string` | `/etc/caddy/Caddyfile` | [Caddy](./recipes/caddy) |

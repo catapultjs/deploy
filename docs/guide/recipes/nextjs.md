@@ -93,10 +93,11 @@ With `local` and `container`, Catapult builds before the lock, copies `.next/sta
 | ----------------------- | --------- | ------------- | ------------------------------------------------------------------------------ |
 | `build`                 | `object`  | `remote`      | `{ location, image?, engine?, env? }`                                          |
 | `nextjs_server_path`    | `string`  | `'server.js'` | Server entry relative to the standalone output, with `local` and `container`   |
-| `nextjs_upload_archive` | `boolean` | `false`       | Uploads the standalone output as one tar.gz file, with `local` and `container` |
 
 Before building, in every location, Catapult checks the Node.js version of the server against the `engines.node` requirements of your `package.json` and of `next` (read from the lockfile), and stops the deployment when the server is too old.
 
 `recipes/nextjs_local` is deprecated: it is `recipes/nextjs` with `build: { location: 'local' }`.
+
+With `local` and `container`, the standalone output is sent as one compressed tar stream over SSH. `nextjs_upload_archive` is deprecated: it is ignored with a warning.
 
 See Next.js' [`output: 'standalone'` documentation](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output) for the upstream standalone output details.
