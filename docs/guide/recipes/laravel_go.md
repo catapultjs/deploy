@@ -14,6 +14,8 @@ This recipe is experimental, and Laravel Go is in beta: options, defaults and be
 import '@catapultjs/deploy/recipes/laravel_go'
 ```
 
+See the [example Laravel Go project](https://github.com/catapultjs/deploy/tree/main/examples/laravel-go) for a complete setup, or go directly to [deploy.ts](https://github.com/catapultjs/deploy/blob/main/examples/laravel-go/deploy.ts) and its [systemd units](https://github.com/catapultjs/deploy/tree/main/examples/laravel-go/deploy).
+
 This recipe deploys a [Laravel Go](https://laravel.com/go) application. Laravel Go compiles to a single binary with its views and migrations built in: Catapult builds it for the platform of the server, delivers it with the frontend assets, runs the migrations and publishes the release. The recipe owns its pipeline: do not combine it with an application recipe.
 
 The binary is built in one of three places, set with `native_build.location`:

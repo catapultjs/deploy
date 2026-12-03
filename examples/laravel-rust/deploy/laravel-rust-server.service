@@ -1,0 +1,13 @@
+[Unit]
+Description=Laravel Rust server
+After=network.target postgresql.service
+
+[Service]
+User=deploy
+WorkingDirectory=/home/deploy/laravel-rust/current
+ExecStart=/home/deploy/laravel-rust/current/rust
+Restart=always
+TimeoutStopSec=25
+
+[Install]
+WantedBy=multi-user.target

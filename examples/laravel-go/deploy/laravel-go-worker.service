@@ -1,0 +1,13 @@
+[Unit]
+Description=Laravel Go queue worker
+After=network.target postgresql.service
+
+[Service]
+User=deploy
+WorkingDirectory=/home/deploy/laravel-go/current
+ExecStart=/home/deploy/laravel-go/current/app queue:work
+Restart=always
+TimeoutStopSec=25
+
+[Install]
+WantedBy=multi-user.target

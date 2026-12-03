@@ -10,6 +10,8 @@ The container recipes are experimental, and Laravel Go and Laravel Rust are in b
 
 [`laravel_go`](/guide/recipes/laravel_go) and [`laravel_rust`](/guide/recipes/laravel_rust) deploy a binary run by systemd. To run the application in containers instead, build an image with a multi-stage `Containerfile` and deploy it with [`recipes/container`](/guide/recipes/container): the image is built on your machine for the server platform and streamed over SSH, without registry. The server only needs Docker or Podman.
 
+The [Laravel Go](https://github.com/catapultjs/deploy/tree/main/examples/laravel-go) and [Laravel Rust](https://github.com/catapultjs/deploy/tree/main/examples/laravel-rust) examples include this setup: `Containerfile` and `deploy.container.ts`.
+
 ## Containerfile
 
 The image builds the assets with Node.js, the binary with Go or Rust, and keeps only what the application needs at runtime.

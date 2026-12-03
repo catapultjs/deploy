@@ -1,0 +1,8 @@
+node_modules
+target
+.catapult
+public/build
+.env
+storage
+deploy
+deploy*.ts

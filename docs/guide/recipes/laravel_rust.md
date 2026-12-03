@@ -14,6 +14,8 @@ This recipe is experimental, and Laravel Rust is in beta: options, defaults and 
 import '@catapultjs/deploy/recipes/laravel_rust'
 ```
 
+See the [example Laravel Rust project](https://github.com/catapultjs/deploy/tree/main/examples/laravel-rust) for a complete setup, or go directly to [deploy.ts](https://github.com/catapultjs/deploy/blob/main/examples/laravel-rust/deploy.ts) and its [systemd units](https://github.com/catapultjs/deploy/tree/main/examples/laravel-rust/deploy).
+
 This recipe deploys a [Laravel Rust](https://laravel.com/rust) application. Laravel Rust compiles to a binary with its migrations built in, and reads its views from `resources/views/` at runtime: Catapult builds the binary for the platform of the server, delivers it with the views and the frontend assets, runs the migrations and publishes the release. It shares its pipeline and options with [`laravel_go`](./laravel_go): this page focuses on what differs.
 
 | Location    | Where the binary is built                                    | Server needs                      |
