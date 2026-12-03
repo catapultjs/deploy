@@ -19,7 +19,12 @@ interface Input {
 }
 
 const input: Input = JSON.parse(process.argv[2])
-if (input.recipe) await import(`../../recipes/${input.recipe}.ts`)
+// "./name" imports a test recipe from this directory.
+if (input.recipe) {
+  await import(
+    input.recipe.startsWith('./') ? `${input.recipe}.ts` : `../../recipes/${input.recipe}.ts`
+  )
+}
 for (const [key, value] of Object.entries(input.store ?? {})) set(key, value)
 
 const hosts: Host[] = input.hosts.map((host) => ({ ...host, multiplexing: false }))

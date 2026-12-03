@@ -1,0 +1,229 @@
+/**
+ * Native builds: locally, in a local container for the platform of the servers, or
+ * on each server. Internal to the compiled-language recipes.
+ */
+import { execa } from 'execa'
+import { open } from 'node:fs/promises'
+import type { Host } from '../../src/types.ts'
+import type { CatapultLogger } from '../../src/logger.ts'
+import { Verbose } from '../../src/enums.ts'
+import { q, ssh } from '../../src/utils.ts'
+import { platformFromArch, project } from '../oci/config.ts'
+import { localEngine } from '../oci/engine.ts'
+import { failureOutput } from '../oci/output.ts'
+import {
+  type BuildLocation,
+  type Target,
+  type Toolchain,
+  nativeBuild,
+  outputDir,
+  toolchain,
+} from './config.ts'
+import { compareVersions, elfPlatform, parseLibc } from './target.ts'
+
+interface Request {
+  host: Host
+  target: Target
+  logger: CatapultLogger
+  verbose: number
+}
+
+export interface LocalBuild {
+  /** Local directory holding the binary. */
+  out: string
+  binary: string
+}
+
+const CONTAINER_ROOT = '/src'
+
+function localPlatform(): string | null {
+  return process.platform === 'linux' ? platformFromArch(process.arch) : null
+}
+
+function libcError(
+  host: Host,
+  where: string,
+  built: Pick<Target, 'libc' | 'glibc'>,
+  target: Target
+) {
+  if (target.libc === 'musl' && built.libc === 'gnu') {
+    return `[${host.name}] the server uses musl libc but ${where} links against glibc: use a musl builder image (native_build.image)`
+  }
+  if (target.libc === 'gnu' && built.libc === 'gnu' && built.glibc && target.glibc) {
+    if (compareVersions(built.glibc, target.glibc) > 0) {
+      return `[${host.name}] ${where} uses glibc ${built.glibc} but the server has ${target.glibc}: the binary would not start. Use an older builder image (native_build.image)`
+    }
+  }
+  return null
+}
+
+async function checkBinary(request: Request, file: string): Promise<void> {
+  const handle = await open(file, 'r').catch(() => null)
+  if (!handle) throw new Error(`[${request.host.name}] the build did not produce ${file}`)
+  const header = Buffer.alloc(20)
+  await handle.read(header, 0, 20, 0)
+  await handle.close()
+  const platform = elfPlatform(header)
+  if (platform !== request.target.platform) {
+    throw new Error(
+      `[${request.host.name}] ${file} is ${platform ? `a ${platform} binary` : 'not a Linux binary'} but the server runs ${request.target.platform}`
+    )
+  }
+}
+
+function step(request: Request, message: string) {
+  if (request.verbose >= Verbose.NORMAL) request.logger.step(request.host.name, message)
+}
+
+async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild> {
+  const root = process.cwd()
+  const local = localPlatform()
+  if (local !== request.target.platform && !tool.crossCompiles) {
+    throw new Error(
+      `[${request.host.name}] ${tool.name} cannot build ${request.target.platform} binaries on this machine (${local ?? process.platform}): use native_build.location "container" or "remote"`
+    )
+  }
+  if (local === request.target.platform) {
+    const ldd = await execa('sh', ['-c', 'ldd --version 2>&1 | head -n 1'], { reject: false })
+    const message = libcError(request.host, 'this machine', parseLibc(ldd.stdout), request.target)
+    if (message) throw new Error(message)
+  }
+  const out = outputDir(root, request.target.platform)
+  const { command, env } = tool.build(request.target, 'local')
+  step(request, `build ${tool.binary} (${request.target.platform}) locally`)
+  if (request.verbose >= Verbose.TRACE) request.logger.cmd(command)
+  await execa('mkdir', ['-p', out])
+  const subprocess = execa('bash', ['-c', command], {
+    cwd: root,
+    env: { ...env, CATAPULT_OUT: out },
+    all: true,
+  })
+  if (request.verbose >= Verbose.DEBUG) subprocess.all?.pipe(process.stdout)
+  await subprocess.catch((error: unknown) => {
+    throw new Error(
+      `[${request.host.name}] ${tool.name} build failed: ${failureOutput(error) || (error as Error).message}`,
+      { cause: error }
+    )
+  })
+  await checkBinary(request, `${out}/${tool.binary}`)
+  return { out, binary: tool.binary }
+}
+
+async function buildContainer(tool: Toolchain, request: Request): Promise<LocalBuild> {
+  const config = nativeBuild()
+  const root = process.cwd()
+  const engine = await localEngine(config.engine ?? 'docker', config.engine)
+  const image = config.image ?? tool.image
+  const { platform } = request.target
+
+  const probe = await execa(
+    engine,
+    ['run', '--rm', '--platform', platform, image, 'sh', '-c', 'ldd --version 2>&1 | head -n 1'],
+    { reject: false }
+  )
+  if (probe.exitCode !== 0) {
+    throw new Error(
+      `[${request.host.name}] could not run ${image} for ${platform} with ${engine}: ${failureOutput(probe) || 'unknown error'}`
+    )
+  }
+  const message = libcError(request.host, image, parseLibc(probe.stdout), request.target)
+  if (message) throw new Error(message)
+  if (platformFromArch(process.arch) !== platform) {
+    request.logger.warning(
+      `building ${platform} on ${platformFromArch(process.arch)}: emulation can be slow`,
+      {
+        prefix: request.host.name,
+      }
+    )
+  }
+
+  const out = outputDir(root, platform)
+  const inside = outputDir(CONTAINER_ROOT, platform)
+  const { command, env } = tool.build(request.target, 'container')
+  const args = [
+    'run',
+    '--rm',
+    '--platform',
+    platform,
+    '-v',
+    `${root}:${CONTAINER_ROOT}`,
+    '-w',
+    CONTAINER_ROOT,
+  ]
+  for (const [name, path] of Object.entries(tool.containerCaches)) {
+    args.push('-v', `catapult-${project()}-${tool.name}-${name}:${path}`)
+  }
+  for (const [name, value] of Object.entries({ ...env, CATAPULT_OUT: inside })) {
+    args.push('-e', `${name}=${value}`)
+  }
+  // Rootless Podman and Docker Desktop map the container user to yours; Docker on
+  // Linux writes as root: give the outputs back.
+  const owner =
+    engine === 'docker' && process.platform === 'linux' && process.getuid && process.getgid
+      ? ` && chown -R ${process.getuid()}:${process.getgid()} ${q(inside)}`
+      : ''
+  args.push(image, 'sh', '-c', `mkdir -p ${q(inside)} && ${command}${owner}`)
+
+  step(request, `build ${tool.binary} (${platform}) in ${image} with ${engine}`)
+  if (request.verbose >= Verbose.TRACE) request.logger.cmd(`${engine} ${args.join(' ')}`)
+  const subprocess = execa(engine, args, { all: true })
+  if (request.verbose >= Verbose.DEBUG) subprocess.all?.pipe(process.stdout)
+  await subprocess.catch((error: unknown) => {
+    throw new Error(
+      `[${request.host.name}] ${tool.name} build in ${image} failed: ${failureOutput(error) || (error as Error).message}`,
+      { cause: error }
+    )
+  })
+  await checkBinary(request, `${out}/${tool.binary}`)
+  return { out, binary: tool.binary }
+}
+
+const builds = new Map<string, Promise<LocalBuild>>()
+
+/**
+ * Builds the binary locally or in a container, once per platform whatever the number
+ * of hosts sharing it.
+ */
+export function buildOnce(location: Exclude<BuildLocation, 'remote'>, request: Request) {
+  const key = `${location}|${request.target.platform}|${request.target.glibc ?? request.target.libc}`
+  let pending = builds.get(key)
+  if (!pending) {
+    const tool = toolchain()
+    pending = location === 'local' ? buildLocal(tool, request) : buildContainer(tool, request)
+    builds.set(key, pending)
+  }
+  return pending
+}
+
+/** Builds the binary in the release directory on the server, with caches kept in shared/. */
+export async function buildRemote(
+  request: Request,
+  paths: { release: string; shared: string }
+): Promise<void> {
+  const tool = toolchain()
+  const { command, env } = tool.build(request.target, 'remote')
+  const caches = Object.fromEntries(
+    Object.entries(tool.remoteCaches).map(([name, dir]) => [name, `${paths.shared}/.cache/${dir}`])
+  )
+  const exports = Object.entries({ ...env, ...caches, CATAPULT_OUT: paths.release }).map(
+    ([name, value]) => `export ${name}=${q(value)}`
+  )
+  const script = [
+    'set -e',
+    ...Object.values(caches).map((dir) => `mkdir -p ${q(dir)}`),
+    ...exports,
+    `cd ${q(paths.release)}`,
+    command,
+    `test -x ${q(`${paths.release}/${tool.binary}`)}`,
+  ].join('\n')
+  step(request, `build ${tool.binary} on the server`)
+  const { stdout } = await ssh(request.host, script, {
+    verbose: request.verbose >= Verbose.TRACE,
+  }).catch((error: unknown) => {
+    throw new Error(
+      `[${request.host.name}] ${tool.name} build failed: ${failureOutput(error) || (error as Error).message}`,
+      { cause: error }
+    )
+  })
+  if (request.verbose >= Verbose.DEBUG && stdout.trim()) request.logger.log(stdout.trim())
+}

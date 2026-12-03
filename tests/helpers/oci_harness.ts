@@ -218,7 +218,7 @@ switch (cmd) {
   }
   case 'run': {
     const opts = { labels: {}, envFiles: [] }
-    const valued = ['--name', '--network', '--restart', '--label', '--user', '--entrypoint', '--env-file', '-p', '-v', '--memory', '--cpus', '--health-cmd', '--health-interval', '--health-timeout', '--health-retries', '--health-start-period']
+    const valued = ['--name', '--network', '--restart', '--label', '--user', '--entrypoint', '--env-file', '-p', '-v', '--memory', '--cpus', '--health-cmd', '--health-interval', '--health-timeout', '--health-retries', '--health-start-period', '--platform', '-w', '-e']
     let i = 0
     while (i < rest.length && rest[i].startsWith('-')) {
       if (!valued.includes(rest[i])) { opts[rest[i]] = true; i++; continue }
@@ -227,6 +227,18 @@ switch (cmd) {
       else if (rest[i] === '--env-file') opts.envFiles.push(value)
       else opts[rest[i]] = value
       i += 2
+    }
+    // Builder images run their command on this machine: /src is the mounted project.
+    if (rest[i].startsWith('builder/')) {
+      const command = rest[rest.length - 1]
+      if (command.includes('ldd --version')) { console.log(process.env.FAKE_IMAGE_LDD || 'ldd (Debian GLIBC 2.36-9) 2.36'); break }
+      const mounts = []
+      for (let j = 0; j < rest.length; j++) if (rest[j] === '-v') mounts.push(rest[j + 1])
+      const root = mounts.map((mount) => mount.split(':')).find(([, target]) => target === '/src')[0]
+      const env = { ...process.env, FAKE_ARCH: { 'linux/amd64': 'x86_64', 'linux/arm64': 'aarch64' }[opts['--platform']] || 'x86_64' }
+      for (let j = 0; j < rest.length; j++) if (rest[j] === '-e') { const [k, ...v] = rest[j + 1].split('='); env[k] = v.join('=').replaceAll('/src', root) }
+      const result = require('node:child_process').spawnSync('bash', ['-c', command.replaceAll('/src', root)], { cwd: root, env, stdio: 'inherit' })
+      process.exit(result.status ?? 1)
     }
     if (!state.images[rest[i]]) fail('no such image ' + rest[i])
     for (const envFile of opts.envFiles) if (!fs.existsSync(envFile)) fail('env file not found ' + envFile)
@@ -277,7 +289,15 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 if (args[0] === '--version') { console.log('rsync  version 3.4.1'); process.exit(0) }
 fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'rsync', args, cwd: process.cwd() }) + '\\n')
-fs.cpSync(args.at(-2), args.at(-1).replace(/^[^:]+:/, ''), { recursive: true })
+const dest = args.at(-1).replace(/^[^:]+:/, '')
+if (args.includes('--relative')) {
+  // Each ./path keeps its relative path under the destination.
+  for (const source of args.filter((arg) => arg.startsWith('./'))) {
+    fs.cpSync(source, require('node:path').join(dest, source), { recursive: true })
+  }
+} else {
+  fs.cpSync(args.at(-2), dest, { recursive: true })
+}
 `
 
 // Caddy: validates and reloads; FAKE_CADDY_INVALID makes the configuration invalid.
@@ -295,6 +315,24 @@ const args = process.argv.slice(2)
 const url = args.find((arg) => arg.startsWith('http'))
 fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'curl', args: [url], cwd: process.cwd() }) + '\\n')
 if (process.env.FAKE_CURL_FAIL && url.includes(process.env.FAKE_CURL_FAIL)) { process.stderr.write('curl: (22) The requested URL returned error: 503\\n'); process.exit(22) }
+`
+
+// Fake compiler of the native recipe tests: writes an ELF header for MYTOOL_ARCH, else
+// for the architecture it runs on (FAKE_ARCH). MYTOOL_WRONG writes an arm64 binary.
+const MYTOOL = `#!${process.execPath}
+const fs = require('node:fs')
+const [cmd] = process.argv.slice(2)
+fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side: process.env.OCI_SIDE || 'local', bin: 'mytool', args: [cmd], cwd: process.cwd(), out: process.env.CATAPULT_OUT, cache: process.env.MYTOOL_CACHE, arch: process.env.MYTOOL_ARCH }) + '\\n')
+if (cmd === 'version') process.exit(process.env.MYTOOL_MISSING ? 127 : 0)
+if (process.env.MYTOOL_FAIL) { process.stderr.write('error: cannot find package\\n'); process.exit(1) }
+const arch = process.env.MYTOOL_WRONG ? 'aarch64' : process.env.MYTOOL_ARCH || process.env.FAKE_ARCH || 'x86_64'
+const header = Buffer.alloc(64)
+header.writeUInt32BE(0x7f454c46, 0)
+header[4] = 2
+header[5] = 1
+header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
+fs.mkdirSync(process.env.CATAPULT_OUT, { recursive: true })
+fs.writeFileSync(process.env.CATAPULT_OUT + '/app', header, { mode: 0o755 })
 `
 
 const SCP = `#!${process.execPath}
@@ -506,6 +544,8 @@ async function runOci(options: Scenario) {
       sudo: '#!/bin/sh\nexec "$@"\n',
       journalctl: '#!/bin/sh\necho "journal: $*"\n',
       stat: '#!/bin/sh\necho "${FAKE_CGROUP:-cgroup2fs}"\n',
+      ldd: '#!/bin/sh\necho "${FAKE_LDD:-ldd (Debian GLIBC 2.36-9) 2.36}"\n',
+      mytool: MYTOOL,
     }
     for (const [name, script] of Object.entries(scripts)) {
       await writeFile(join(shared, name), script, { mode: 0o755 })
