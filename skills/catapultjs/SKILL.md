@@ -1,8 +1,8 @@
 ---
 name: catapultjs
-description: Work with Catapult (@catapultjs/deploy), the SSH deployment tool for Node.js. Use when creating or updating TypeScript, JavaScript or JSON deploy configs, writing recipes or deployment tasks, customizing the deploy pipeline, or scripting deployments with the programmatic API (Catapult class).
+description: Work with Catapult (@catapultjs/deploy), the SSH deployment tool for Node.js. Use when creating or updating TypeScript, JavaScript or JSON deploy configs, writing recipes or deployment tasks, customizing the deploy pipeline, scripting deployments with the programmatic API (Catapult class), or upgrading Catapult and its bundled skill.
 metadata:
-  version: '2026-12-04.5'
+  version: '2026-12-04.6'
 ---
 
 # Catapult (@catapultjs/deploy)
@@ -17,14 +17,15 @@ Capistrano-style SSH deployment for Node.js: versioned releases under `releases/
 
 Read the file matching the task before writing code:
 
-| Task                                                                                                                                                                              | Read                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Create or update a deploy config: choose TS/JS or JSON, configure hosts and recipes, add tasks, store values, healthchecks or pipeline controls                                   | [references/config.md](references/config.md)                 |
-| Write or modify a recipe or deployment task: task DSL, `onSetup`/`onStatus`/rollback hooks, `sshPipe`, store options, `TaskRegistry`                                              | [references/recipe.md](references/recipe.md)                 |
+| Task                                                                                                                                                                                                                                     | Read                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Create or update a deploy config: choose TS/JS or JSON, configure hosts and recipes, add tasks, store values, healthchecks or pipeline controls                                                                                          | [references/config.md](references/config.md)                 |
+| Write or modify a recipe or deployment task: task DSL, `onSetup`/`onStatus`/rollback hooks, `sshPipe`, store options, `TaskRegistry`                                                                                                     | [references/recipe.md](references/recipe.md)                 |
 | Use an official recipe (git, rsync, nextjs, nuxt, astro, tanstack, nestjs, adonisjs, vitepress, directus, pm2, redis, caddy, systemd, compose, container, quadlet, laravel_go, laravel_rust): tasks added, store keys, monorepo patterns | [references/recipes.md](references/recipes.md)               |
-| Script deployments from Node.js (scripts, CI, bots, dashboards) with the `Catapult` class                                                                                         | [references/api.md](references/api.md)                       |
-| Set up a GitHub Actions workflow with `catapultjs/deploy-action`: inputs, SSH secrets, env vars                                                                                   | [references/github-actions.md](references/github-actions.md) |
-| Use the `cata` CLI: deploy, rollback, task, status, run, ssh, list commands and their options                                                                                     | [references/cli.md](references/cli.md)                       |
+| Script deployments from Node.js (scripts, CI, bots, dashboards) with the `Catapult` class                                                                                                                                                | [references/api.md](references/api.md)                       |
+| Set up a GitHub Actions workflow with `catapultjs/deploy-action`: inputs, SSH secrets, env vars                                                                                                                                          | [references/github-actions.md](references/github-actions.md) |
+| Use the `cata` CLI: deploy, rollback, task, status, run, ssh, list commands and their options                                                                                                                                            | [references/cli.md](references/cli.md)                       |
+| Upgrade Catapult or refresh its agent skill, review release changes, and migrate a deployment config                                                                                                                                     | [references/update.md](references/update.md)                 |
 
 When a change spans several areas (e.g. a config plus a custom recipe), read every matching reference.
 
