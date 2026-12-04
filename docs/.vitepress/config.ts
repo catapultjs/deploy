@@ -115,6 +115,7 @@ export default defineConfig({
               ],
             },
             { text: 'Pipeline', link: '/guide/pipeline' },
+            { text: 'Container builds', link: '/guide/container-builds' },
             { text: 'Hooks', link: '/guide/hooks' },
             { text: 'API Reference', link: '/guide/api' },
             {
@@ -147,14 +148,20 @@ export default defineConfig({
                   link: '/guide/recipes/laravel_rust',
                 },
                 { text: 'rsync', link: '/guide/recipes/rsync' },
-                { text: 'adonisjs', link: '/guide/recipes/adonisjs' },
+                {
+                  text: 'adonisjs <span class="sidebar-badge update">Update</span>',
+                  link: '/guide/recipes/adonisjs',
+                },
                 {
                   text: 'adonisjs_local <span class="sidebar-badge deprecated">deprecated</span>',
                   link: '/guide/recipes/adonisjs_local',
                 },
                 { text: 'directus', link: '/guide/recipes/directus' },
                 { text: 'nestjs', link: '/guide/recipes/nestjs' },
-                { text: 'nextjs', link: '/guide/recipes/nextjs' },
+                {
+                  text: 'nextjs <span class="sidebar-badge update">Update</span>',
+                  link: '/guide/recipes/nextjs',
+                },
                 {
                   text: 'nextjs_local <span class="sidebar-badge deprecated">deprecated</span>',
                   link: '/guide/recipes/nextjs_local',

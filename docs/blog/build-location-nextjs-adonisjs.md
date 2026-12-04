@@ -71,7 +71,7 @@ This is a change from `adonisjs_local`, which installed the production dependenc
 
 ## Custom tasks in the build container
 
-With `build.location: 'container'`, attach custom tasks before or after `deploy:build`. Use `container(command)` in a TypeScript task or a `container` step in JSON to generate files before the build or package the output before Catapult uploads it. See the [Next.js recipe guide](/guide/recipes/nextjs#custom-tasks-in-the-build-container) for a JSON example.
+With `build.location: 'container'`, attach custom tasks before or after `deploy:build`. Use `container(command)` in a TypeScript task or a `container` step in JSON to generate files before the build or package the output before Catapult uploads it. See the [Container builds guide](/guide/container-builds#custom-tasks-in-the-build-container) for a JSON example.
 
 ## Checking the Node.js version first
 

@@ -26,6 +26,8 @@ The binary is built in one of three places, set with `build.location`:
 | `local`     | On this machine, cross-compiled without cgo                  | nothing                |
 | `remote`    | On the server, from the delivered source code (default)      | Go 1.27+, Node.js, npm |
 
+See [Container builds](../container-builds) for engine and image settings, custom tasks, and cross-architecture builds.
+
 ## Quick start
 
 ```typescript
@@ -122,7 +124,7 @@ Add `/.catapult` to your `.gitignore`: local and container builds write the bina
 
 **`container`** builds in `golang:1.27-bookworm` for the platform of the server (`--platform linux/arm64` for example), with the Go module and build caches kept in volumes: later builds take a few seconds. Docker or Podman must be installed locally. Catapult refuses an image whose glibc is newer than the server's, which would produce a binary that does not start: use an older image with `build.image` (for example `golang:1.27-bullseye`).
 
-For container builds, the default pipeline opens the build container after `laravel:assets` and before `native:build`. Use [`container()` or the JSON `container` step](./nextjs#custom-tasks-in-the-build-container) for additional tasks before compilation or between `native:build` and `native:upload`. Commands start at the project root inside the container. The compiled binary is available in `$CATAPULT_OUT`, and the upload includes the configured project files from the same workspace.
+For container builds, the default pipeline opens the build container after `laravel:assets` and before `native:build`. Use [`container()` or the JSON `container` step](../container-builds#custom-tasks-in-the-build-container) for additional tasks before compilation or between `native:build` and `native:upload`. Commands start at the project root inside the container. The compiled binary is available in `$CATAPULT_OUT`, and the upload includes the configured project files from the same workspace.
 
 **`local`** runs `go build` on this machine with `CGO_ENABLED=0 GOOS=linux GOARCH=<server architecture>`: a static binary for the server, from macOS as well. Set `laravel_go_cgo: true` when a dependency requires cgo; cross-compilation then needs a C toolchain for the target, so prefer `container`.
 

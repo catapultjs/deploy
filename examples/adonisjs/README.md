@@ -22,14 +22,14 @@ It excludes local files and directories that should not be uploaded, such as `no
 
 Use this version when you want a file sync workflow instead of a Git-based deployment, while still building on the server.
 
-### `deploy.locale.ts`
+### `deploy.local.ts`
 
 This file switches to a local build workflow.
 
-It defines custom `deploy:build`, `deploy:update_code`, and `deploy:install` tasks to:
+It uses the `adonisjs` recipe with `build.location` set to `local` to:
 
 - run `node ace build` locally
-- upload the generated `build/` directory to the release
-- install production dependencies in the uploaded release on the server
+- install production dependencies locally in `build/`
+- upload `build/`, including its dependencies, to the release
 
 Use this version when you want to build AdonisJS locally and deploy built artifacts instead of the repository source.

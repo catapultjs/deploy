@@ -79,6 +79,8 @@ Set `build.location` to choose where the application is built:
 | `local`            | `next build` on this machine, standalone output uploaded                               | Node.js                         |
 | `container`        | `next build` in a Node.js container of the server platform, standalone output uploaded | Node.js                         |
 
+See [Container builds](../container-builds) for engine and image settings, custom tasks, and cross-architecture builds.
+
 ```typescript
 set('build', { location: 'container' })
 ```
@@ -87,7 +89,7 @@ With `local` and `container`, Catapult builds before the upload, copies `.next/s
 
 **`local`** uploads the dependencies traced from your `node_modules`. Native modules (`sharp`, `bcrypt`, `better-sqlite3`) installed on macOS or for another architecture then fail on the server: use `container` instead.
 
-**`container`** copies the project into a `node:<major>-bookworm` image, where `<major>` is the Node.js version of the server (read with `node --version`), so native modules are compiled for the server platform and Node.js version. Your `node_modules` and `.next` are not touched; the npm cache is kept in a volume. Docker or Podman must be installed locally. Set `build.image` to use another image, `build.engine` to force `docker` or `podman`. Catapult refuses an image whose glibc is newer than the server's.
+**`container`** builds native modules for the server's platform and Node.js version. Your local `node_modules` and `.next` directories are untouched, and Catapult keeps the npm cache in a volume.
 
 | Key                  | Type     | Default       | Description                                                                  |
 | -------------------- | -------- | ------------- | ---------------------------------------------------------------------------- |
@@ -108,43 +110,14 @@ Before building, in every location, Catapult checks the Node.js version of the s
 
 ### Custom tasks in the build container
 
-With `build.location: 'container'`, `nextjs:prepare` checks the server Node.js version, opens the build container and installs dependencies. The recipe runs `deploy:build` before `deploy:update_code`, so custom tasks can generate files before the build or modify the assembled standalone output after it.
-
-Use `await container(command)`, imported from `@catapultjs/deploy`, in a TypeScript task. In JSON, register a task with a `container` step and attach it to the build:
-
-```json
-{
-  "tasks": {
-    "app:package": [{ "container": { "command": "node deploy/package-standalone.mjs" } }]
-  },
-  "after": { "deploy:build": "app:package" }
-}
-```
-
-Commands start in the configured application directory. Set `cwd` to run a command in a different directory inside the container. Every host gets its own session. Catapult removes it at the end of the deployment, including when a task fails.
+With `build.location: 'container'`, `nextjs:prepare` opens the build container and installs dependencies. See [Custom tasks in the build container](../container-builds#custom-tasks-in-the-build-container) for hooks and a JSON example.
 
 If you replace the pipeline completely, keep `nextjs:prepare` before the build tasks and `deploy:update_code` after them. You can place `deploy:prepare_build` explicitly to choose when the container starts.
-
-### Building for another CPU architecture
-
-`build.location: 'container'` passes the server platform to Docker or Podman. For example, `--platform linux/arm64` selects an ARM64 image. On an x86_64 Linux build machine, running that image requires ARM64 emulation, typically QEMU registered with `binfmt_misc` on the host running the container engine. If the image pulls successfully and the container exits with `Exec format error` at startup, check that the emulator is registered on that host.
-
-On Fedora with Podman, install the [ARM64 QEMU user-mode package](https://packages.fedoraproject.org/pkgs/qemu/qemu-user-static-aarch64/) and reload the registrations:
-
-```bash
-sudo dnf install qemu-user-static-aarch64
-sudo systemctl restart systemd-binfmt
-```
-
-Before deploying, run the following from the build machine. Use the same engine, image and platform as your deployment. This example should print `arm64`.
-
-```bash
-podman run --rm --platform linux/arm64 \
-  docker.io/library/node:24-bookworm node -p process.arch
-```
-
-With Podman on Linux, Catapult mounts the project with the shared SELinux label option (`:z`). Podman can recursively relabel files in the project directory so that builds can read the source and write to `.catapult/` with SELinux enforcing.
 
 With `local` and `container`, the standalone output is sent as one compressed tar stream over SSH. `nextjs_upload_archive` is deprecated: it is ignored with a warning.
 
 See Next.js' [`output: 'standalone'` documentation](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output) for the upstream standalone output details.
+
+### Building for another CPU architecture
+
+See [Building for another CPU architecture](../container-builds#building-for-another-cpu-architecture) for emulation setup and a preflight command.

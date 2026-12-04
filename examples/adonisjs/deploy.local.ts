@@ -1,10 +1,9 @@
 import { defineConfig, set, remove } from '@catapultjs/deploy'
 import { Verbose } from '@catapultjs/deploy/enums'
-import '@catapultjs/deploy/recipes/adonisjs_local'
-// import '@catapultjs/deploy/recipes/rsync'
+import '@catapultjs/deploy/recipes/adonisjs'
 import '@catapultjs/deploy/recipes/pm2'
 
-set('source_path', './build')
+set('build', { location: 'local' })
 
 remove('ace:migration:run')
 

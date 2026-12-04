@@ -149,11 +149,11 @@ Catapult registers a default `deploy:update_code` task that uploads `source_path
 | default `deploy:update_code`           | Uploads `source_path` over SSH                                  | Simple local upload, static recipes that set `source_path` |
 | `recipes/git`                          | Clones the repo on the server (bare mirror in `.catapult/repo`) | Server can reach the repo, build on server                 |
 | `recipes/rsync`                        | Pushes a local directory into the release                       | Local builds, no repo access from server                   |
-| `recipes/adonisjs_local`               | Builds AdonisJS locally, uploads the artifact                   | AdonisJS without building on the server                    |
+| `recipes/adonisjs_local`               | Deprecated alias with server-side production dependency install | Use `recipes/adonisjs` with `build.location: 'local'`        |
 | `recipes/vitepress`                    | Builds locally, uploads the static output                       | VitePress static sites                                     |
 | custom `task('deploy:update_code', …)` | Whatever you implement                                          | Anything else                                              |
 
-Avoid combining providers that override `deploy:update_code` (`git`, `rsync`, `adonisjs_local`, `vitepress`, custom) unless intentionally replacing task behavior.
+Avoid combining providers that override `deploy:update_code` (`git`, `rsync`, `adonisjs` with a local or container build, `vitepress`, custom) unless intentionally replacing task behavior.
 
 ## Picking recipes by stack
 
@@ -164,7 +164,7 @@ Inspect the project (`package.json`, lock file, config files) before choosing:
 - **Astro**: `astro` for standalone server builds on the server (pair with `git` or `rsync`); `astro_static` for static sites built locally and uploaded from `./dist/.` using the core upload unless `rsync` is imported.
 - **TanStack Start**: `tanstack` for server builds on the server (pair with `git` or `rsync`); configure Vite with Nitro `node-server`.
 - **NestJS**: `nestjs` wires standard install/build on the server (pair with `git` or `rsync`).
-- **AdonisJS**: `adonisjs` (installs and builds on the server, exposes `ace:*` migration tasks; pair with `git` or `rsync`) or `adonisjs_local` (build locally, upload).
+- **AdonisJS**: Use `adonisjs` with the default `build.location: 'remote'` for a server build. Pair it with `git` or `rsync` when you need either transfer method. For `local` or `container` builds, the recipe uploads the artifact with its production dependencies.
 - **VitePress**: `vitepress` builds locally and uploads the static output.
 - **Process manager**: add `pm2` if the app runs under PM2 (`ecosystem.config.cjs` expected in the project). It wires restart after publish and adds `pm2:*` tasks plus a status report.
 - **Extras**: `directus` (DB migrations and schema snapshots), `redis` (`redis:db:flush*` tasks, configure with `set('redis_db', n)`).
@@ -287,7 +287,7 @@ Rules:
 ## Checklist
 
 1. TypeScript/JavaScript default-exports `defineConfig()`; JSON uses strict syntax, the public `$schema` URL and `version: 1`.
-2. Delivery mode is intentional: default core upload, or one overriding provider such as `git`, `rsync`, `adonisjs_local`, `vitepress`, or a custom `deploy:update_code`.
+2. Delivery mode is intentional: default core upload, or one overriding provider such as `git`, `rsync`, `adonisjs` with a local or container build, `vitepress`, or a custom `deploy:update_code`.
 3. Recipe store options (`set(…)`) match the imported recipes.
 4. Healthcheck URLs point to an endpoint reachable from the server itself.
 5. Pin the package version in `package.json` (the API is still in beta).

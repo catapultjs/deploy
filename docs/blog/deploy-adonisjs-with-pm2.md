@@ -125,4 +125,4 @@ npx cata rollback --interactive
 
 - Add a [GitHub Actions workflow](/guide/ci-cd) to trigger deploys on push to `main`
 - Use `cata status` to inspect the active release and PM2 version across hosts
-- Explore the `adonisjs_local` recipe if you prefer building the app locally before uploading
+- Set [`build.location` to `local`](/guide/recipes/adonisjs#build-location) to build the app and install its production dependencies before uploading

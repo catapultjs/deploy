@@ -5,6 +5,7 @@ type FaqItem = {
   question: string
   answer: string[]
   bullets?: string[]
+  links?: Array<{ label: string; href: string }>
   examples?: Array<{
     label?: string
     command: string
@@ -22,8 +23,18 @@ const items: FaqItem[] = [
   },
   {
     question: 'Where does Catapult look for the config file?',
-    answer: ['By default, Catapult looks in the current directory for:'],
-    bullets: ['deploy.ts', 'deploy.config.ts', 'deploy.js', 'deploy.config.js'],
+    answer: ['By default, Catapult looks for these files in the current directory.'],
+    bullets: [
+      'deploy.ts',
+      'deploy.config.ts',
+      'deploy.js',
+      'deploy.config.js',
+      'deploy.config.json',
+      'deploy.json',
+    ],
+    examples: [
+      { label: 'Validate the configuration before deploying', command: 'npx cata config:validate' },
+    ],
   },
   {
     question: 'When should I run `deploy:setup`?',
@@ -89,6 +100,54 @@ const items: FaqItem[] = [
     ],
   },
   {
+    question: "Do I need Docker or Podman on the server when using build.location: 'container'?",
+    answer: [
+      'Install Docker or Podman on the workstation or CI runner that runs the build. Catapult uploads the resulting release, and the application runs directly on the server.',
+      'The container, compose, and quadlet recipes run the application in containers on the server and require a container engine there.',
+    ],
+    links: [{ label: 'Container builds', href: '/guide/container-builds' }],
+  },
+  {
+    question: 'How do I migrate from nextjs_local or adonisjs_local?',
+    answer: [
+      "Switch to the nextjs or adonisjs recipe and set build.location to 'local'.",
+      'With adonisjs, the build machine also installs production dependencies in build/ and uploads them with the release. Use the container build location if native dependencies need to be built for a different server platform.',
+    ],
+    links: [
+      { label: 'Next.js build locations', href: '/guide/recipes/nextjs#build-location' },
+      { label: 'AdonisJS build locations', href: '/guide/recipes/adonisjs#build-location' },
+    ],
+  },
+  {
+    question: 'Which recipe should I use to run containers on the server?',
+    answer: [
+      'Use container for services defined in your Catapult configuration, compose for a stack defined in a Compose file, or quadlet for Podman containers managed by systemd.',
+      'A registry is optional. Catapult can stream application images to the server over SSH.',
+    ],
+    links: [
+      { label: 'Container', href: '/guide/recipes/container' },
+      { label: 'Compose', href: '/guide/recipes/compose' },
+      { label: 'Quadlet', href: '/guide/recipes/quadlet' },
+    ],
+  },
+  {
+    question: 'Can I deploy Laravel Go or Laravel Rust as a binary?',
+    answer: [
+      'Yes. Use laravel_go or laravel_rust. With a local or container build, Catapult uploads the compiled binary and application files so the server can run the release without the Go or Rust toolchain.',
+    ],
+    links: [
+      { label: 'Laravel Go', href: '/guide/recipes/laravel_go' },
+      { label: 'Laravel Rust', href: '/guide/recipes/laravel_rust' },
+    ],
+  },
+  {
+    question: 'Does rollback undo database migrations?',
+    answer: [
+      'Rollback restores the application release. The container recipes also restore its recorded runtime configuration. Applied migrations stay in place, so the restored release must work with the current database schema.',
+    ],
+    links: [{ label: 'Rollback command', href: '/guide/cli/rollback' }],
+  },
+  {
     question: 'What does `status` show?',
     answer: ['`status` shows the current state of the selected host, including:'],
     bullets: [
@@ -139,6 +198,12 @@ const items: FaqItem[] = [
               <pre class="faq-example-code"><code>{{ example.command }}</code></pre>
             </div>
           </div>
+
+          <ul v-if="item.links">
+            <li v-for="link in item.links" :key="link.href">
+              <a :href="withBase(link.href)">{{ link.label }}</a>
+            </li>
+          </ul>
         </div>
       </details>
     </section>

@@ -21,7 +21,7 @@ set('rsync_excludes', [
   'storage',
   'build',
   'deploy.ts',
-  'deploy.locale.ts',
+  'deploy.local.ts',
   'deploy.rsync.ts',
 ])
 

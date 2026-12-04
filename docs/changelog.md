@@ -4,35 +4,27 @@ description: Catapult changelog — release history and notable changes.
 
 # Changelog
 
-## 0.18.0 (Unreleased)
+## 0.18.0
 
-- Added `onBeforeRollback()` and `onRollback()` hooks so recipes can refuse an unusable rollback target before `current` is switched, and restart their own services after it. Both run for manual and automatic rollbacks, before the healthcheck
-- Added `recipes/compose` (experimental) to deploy a Compose stack with Docker or Podman. The image is built locally once for all hosts, streamed over SSH without registry, and pinned per release through a generated `compose.catapult.yml` override. Supports migrations before publication, readiness checks after `up` (including crash loops hidden by restart policies), automatic and manual rollback to the exact images of a release, and scoped image cleanup on the server and locally. Available in JSON configurations as `"compose"`
-- Added `recipes/container` (experimental) to run containers from one image with Docker or Podman, without Compose. Services share a project network, take their secrets from env files, and are recreated on each deployment after an optional migration in a one-off container. Services accept an init process, a healthcheck defined in the configuration, CPU and memory limits, extra networks and raw engine options. The manifest records how containers start, without environment values, so a rollback recreates the exact containers of a release. Available in JSON configurations as `"container"`
-- Added `recipes/quadlet` (experimental) to run the release image as systemd services with Podman Quadlet. The Quadlet files of the project are rendered per release with placeholders such as `{{image}}`, validated with the Quadlet generator before the build, and installed rootless or rootful. Only changed units are restarted, removed units are uninstalled, and readiness detects failed units and crash loops. Rollback reinstalls the exact units of a release. Available in JSON configurations as `"quadlet"`
-- Added `container_transfer: 'registry'` to the container recipes: the release image is pushed once and pulled by digest on each server, with credentials read from local environment variables and a temporary auth file on the servers. A rollback pulls the image again when it is gone
-- Added `container_build.location: 'remote'` to the container recipes: the build context is synchronized with rsync and each server builds the release image natively, without transfer
-- Added a warning when Podman would keep a stale build argument value from its layer cache (an `ENV` or `LABEL` using the argument before any `RUN`)
-- Added `blue_green` to the services of `recipes/container`: zero downtime deployments behind Caddy. The new release starts on the idle port, is checked, then Caddy switches to it and the previous container is drained and stopped after the healthcheck. A failed deployment points Caddy back to the previous container without restarting it
-- Fixed the readiness of Podman containers in the `initialized` state, reported between two starts, which failed the deployment
-- Added `recipes/laravel_go` (experimental) to deploy Laravel Go applications as a binary built on the server, cross-compiled locally, or in a local container for the server platform. Assets are built once locally (or in the release), the binary is delivered with `public/`, and migrations run before publication on every host by default. No process manager is imposed: add `systemd:restart`. Available in JSON configurations as `"laravel_go"`
-- Added `recipes/laravel_rust` (experimental) to deploy Laravel Rust applications the same way, built on the server or in a local container, with `resources/views/` delivered next to the binary. Available in JSON configurations as `"laravel_rust"`
-- Added `build.location` to `recipes/nextjs` and `recipes/adonisjs`: `remote` (default, unchanged), `local` (the behavior of the `_local` recipes) or `container`, which builds in a `node:<major>-bookworm` image of the server platform and Node.js version so native modules (`sharp`, `bcrypt`) run on the server. A local or container build of AdonisJS installs the production dependencies before the upload: the server no longer runs the package manager. Both recipes check the Node.js version of the server against the `engines.node` requirements of the project and of the framework before building
-- Added `pmCommands(manager, binary?)`, which returns the install, production install and exec commands of a package manager without reading the configuration, for commands run in a container. Documented `pmExec()`
-- Added the `env` option to `local()`, to add variables to the environment of a local command. `recipes/nextjs` and `recipes/adonisjs` pass `build.env` to the install and the build in every location, not only in a container
-- Deprecated `nextjs_upload_archive`: the core upload already sends the standalone output as one compressed stream. The option is ignored with a warning and will be removed in a future version
-- Deprecated `recipes/nextjs_local` and `recipes/adonisjs_local`: they keep working with their pipeline as aliases of `recipes/nextjs` and `recipes/adonisjs` with `build: { location: 'local' }`, and print a warning. `adonisjs_local` still installs the production dependencies on the server
-- Changed `upload()` to send directories as one compressed tar stream over SSH instead of `scp -r`: 2 to 3 times faster on a local network for `node_modules`, more over latency, and symbolic links such as `node_modules/.bin` are kept instead of being copied as files. Files still go through SCP. This applies to the default `deploy:update_code` and to every recipe that uploads a build output. `tar` is now needed on both machines; on Windows, the `tar.exe` shipped with the system is used
-- Changed every command to report failures with the error message only, as `cata deploy` does, instead of a stack trace. Set `CATAPULT_DEBUG=1` or use `-vvv` to print the stack
-- Changed the `deploy failed` and `auto rollback failed` messages to show the error output of a failed remote command instead of the command itself
-- Fixed `cata deploy` reporting task failures (healthcheck, readiness) as SSH connection failures, and repeating the host name in error messages
-- Added `sshPipe()` to `@catapultjs/deploy/utils` to stream local data into the stdin of a remote command without buffering, with source and remote errors propagated
-- Made local container builds work with SELinux-enforcing Podman hosts by relabeling the project mount. Build logs show individual commands and warn when the target architecture requires emulation
-- Added persistent build containers and the `container()` task helper for Next.js, AdonisJS, Laravel Go and Laravel Rust. Custom tasks, including declarative JSON `container` steps, can generate files or package artifacts in the same container as the build
-- Fixed Next.js and AdonisJS build caches to rebuild for each deployment and keep artifacts for different Node.js images separate. Node.js version checks now use standard semver range handling
-- Fixed rejected pipeline task placements so they leave the existing task order intact
-- Improved rollback errors to report when `current` already points to the restored release but a restart, rollback hook or healthcheck failed
-- Removed the Laravel Go and Laravel Rust store options `laravel_assets` and `laravel_migrate`. Remove `laravel:assets` or `laravel:migrate` from the pipeline to skip those steps. Use a custom task for migrations on a single host
+### New features
+
+- Added experimental [Compose](/guide/recipes/compose), [Container](/guide/recipes/container) and [Quadlet](/guide/recipes/quadlet) recipes with readiness checks and release-specific rollback. Images can be streamed over SSH, transferred through a registry or built on the server.
+- Added [blue-green deployments behind Caddy](/guide/recipes/container#zero-downtime-with-caddy) for the `container` recipe.
+- Added experimental [Laravel Go](/guide/recipes/laravel_go) and [Laravel Rust](/guide/recipes/laravel_rust) recipes that deploy compiled binaries and run migrations before publication.
+- Added remote, local and [container builds](/guide/container-builds) to Next.js and AdonisJS, with server Node.js version checks. Next.js, AdonisJS and both Laravel recipes can run custom TypeScript or JSON tasks inside the build container.
+
+### Upgrade notes
+
+- Migrate from `nextjs_local` and `adonisjs_local` to the main recipes with `build.location: 'local'`. With the main AdonisJS recipe, local and container builds ship production dependencies. The deprecated `adonisjs_local` recipe still installs them on the server.
+- Directory uploads use compressed tar streams over SSH and preserve symbolic links. Install `tar` on both machines. Remove `nextjs_upload_archive`, which is deprecated and ignored.
+- HTTP healthchecks default to one attempt. Set `healthcheck.retries` explicitly if the application needs more time to start.
+
+### API and fixes
+
+- Added [rollback hooks](/guide/api#onbeforerollback-fn) and the `container()`, `pmCommands()` and `sshPipe()` helpers. Added `env` support to `local()` and pass `build.env` to Next.js and AdonisJS builds in every location.
+- Improved CLI errors with remote command output and clearer rollback status. Fixed Podman build mounts with SELinux, isolated Node.js build artifacts across deployments and images, and preserved task order when pipeline placement is rejected.
+
+> Released at 2026-12-05
 
 ## 0.17.0
 

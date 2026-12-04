@@ -96,7 +96,7 @@ npx cata deploy
 | `rsync`          | Pushes a local directory into the release with rsync                       |
 | `pm2`            | Start, reload and manage PM2 processes                                     |
 | `adonisjs`       | Install, build and migration tasks for AdonisJS apps                       |
-| `adonisjs_local` | Builds the AdonisJS app locally, uploads the artifact                      |
+| `adonisjs_local` | Deprecated. Use `adonisjs` with `build.location: 'local'`                  |
 | `astro`          | Builds locally with `astro build`, uploads the output                      |
 | `nuxt`           | Build tasks for Nuxt apps                                                  |
 | `vitepress`      | Builds locally with `vitepress build`, uploads the static files            |

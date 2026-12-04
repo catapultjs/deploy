@@ -24,6 +24,8 @@ This recipe deploys a [Laravel Rust](https://laravel.com/rust) application. Lara
 | `local`     | On this machine, only when it runs the server platform       | nothing                           |
 | `remote`    | On the server, from the delivered source code (default)      | Rust 1.99+, a C compiler, Node.js |
 
+See [Container builds](../container-builds) for engine and image settings, custom tasks, and cross-architecture builds.
+
 ## Quick start
 
 ```typescript

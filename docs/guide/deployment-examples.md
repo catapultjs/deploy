@@ -96,14 +96,16 @@ deploy:unlock
 
 ---
 
-## `adonisjs_local` + `pm2`
+## `adonisjs` (local build) + `pm2`
 
-The application is built locally with `node ace build`, then the generated artifact is uploaded to the new release before production dependencies are installed on the server.
+Catapult runs `node ace build` locally and installs production dependencies in `build/`. It uploads the resulting artifact, including `node_modules`, to the new release. Use [`build.location: 'container'`](./recipes/adonisjs#build-location) when native dependencies need to target a different server platform.
 
 ```typescript
-import { defineConfig } from '@catapultjs/deploy'
-import '@catapultjs/deploy/recipes/adonisjs_local'
+import { defineConfig, set } from '@catapultjs/deploy'
+import '@catapultjs/deploy/recipes/adonisjs'
 import '@catapultjs/deploy/recipes/pm2'
+
+set('build', { location: 'local' })
 
 export default defineConfig({
   hosts: [
@@ -117,12 +119,13 @@ export default defineConfig({
 ```
 
 ```
-deploy:build         → node ace build on the local machine
+adonisjs:prepare     → checks the server Node.js version, builds locally, and installs production dependencies
 deploy:lock
 deploy:release
-deploy:update_code   → upload(build/) → releases/<release>
+deploy:update_code   → uploads source_path (build/. by default) to releases/<release>
+deploy:install       → no-op for a local build
 deploy:shared        → symlinks shared dirs/files into the release
-deploy:install       → installs production dependencies in the release
+deploy:build         → reuses the artifact from adonisjs:prepare
 ace:migration:run    → node ace migration:run --force
 deploy:publish       → current → releases/<release>
 pm2:startOrReload    → pm2 startOrReload ecosystem.config.cjs --update-env

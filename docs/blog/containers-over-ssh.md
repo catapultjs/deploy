@@ -19,6 +19,8 @@ For a single server or a handful of them, that is often more than needed. Catapu
 | [`container`](/guide/recipes/container) | A few processes sharing one image: web, workers, scheduler | Docker or Podman |
 | [`quadlet`](/guide/recipes/quadlet)     | Containers managed as systemd services with Podman Quadlet | Podman           |
 
+The [Compose walkthrough](/blog/deploy-compose-over-ssh) and [Quadlet walkthrough](/blog/deploy-quadlet-over-ssh) each deploy a small HTTP service from a complete example.
+
 They share the same image steps:
 
 1. The image is built locally once per deployment, for the architecture of the servers, and tagged with the release name.
