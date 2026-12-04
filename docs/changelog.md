@@ -4,7 +4,7 @@ description: Catapult changelog — release history and notable changes.
 
 # Changelog
 
-## 0.18.0
+## 0.18.0 (Unreleased)
 
 - Added `onBeforeRollback()` and `onRollback()` hooks so recipes can refuse an unusable rollback target before `current` is switched, and restart their own services after it. Both run for manual and automatic rollbacks, before the healthcheck
 - Added `recipes/compose` (experimental) to deploy a Compose stack with Docker or Podman. The image is built locally once for all hosts, streamed over SSH without registry, and pinned per release through a generated `compose.catapult.yml` override. Supports migrations before publication, readiness checks after `up` (including crash loops hidden by restart policies), automatic and manual rollback to the exact images of a release, and scoped image cleanup on the server and locally. Available in JSON configurations as `"compose"`
@@ -15,7 +15,7 @@ description: Catapult changelog — release history and notable changes.
 - Added a warning when Podman would keep a stale build argument value from its layer cache (an `ENV` or `LABEL` using the argument before any `RUN`)
 - Added `blue_green` to the services of `recipes/container`: zero downtime deployments behind Caddy. The new release starts on the idle port, is checked, then Caddy switches to it and the previous container is drained and stopped after the healthcheck. A failed deployment points Caddy back to the previous container without restarting it
 - Fixed the readiness of Podman containers in the `initialized` state, reported between two starts, which failed the deployment
-- Added `recipes/laravel_go` (experimental) to deploy Laravel Go applications as a binary built on the server, cross-compiled locally, or in a local container for the server platform. Assets are built once locally (or in the release), the binary is delivered with `public/`, and migrations run before publication on every host or a single one. No process manager is imposed: add `systemd:restart`. Available in JSON configurations as `"laravel_go"`
+- Added `recipes/laravel_go` (experimental) to deploy Laravel Go applications as a binary built on the server, cross-compiled locally, or in a local container for the server platform. Assets are built once locally (or in the release), the binary is delivered with `public/`, and migrations run before publication on every host by default. No process manager is imposed: add `systemd:restart`. Available in JSON configurations as `"laravel_go"`
 - Added `recipes/laravel_rust` (experimental) to deploy Laravel Rust applications the same way, built on the server or in a local container, with `resources/views/` delivered next to the binary. Available in JSON configurations as `"laravel_rust"`
 - Added `build.location` to `recipes/nextjs` and `recipes/adonisjs`: `remote` (default, unchanged), `local` (the behavior of the `_local` recipes) or `container`, which builds in a `node:<major>-bookworm` image of the server platform and Node.js version so native modules (`sharp`, `bcrypt`) run on the server. A local or container build of AdonisJS installs the production dependencies before the upload: the server no longer runs the package manager. Both recipes check the Node.js version of the server against the `engines.node` requirements of the project and of the framework before building
 - Added `pmCommands(manager, binary?)`, which returns the install, production install and exec commands of a package manager without reading the configuration, for commands run in a container. Documented `pmExec()`
@@ -33,8 +33,6 @@ description: Catapult changelog — release history and notable changes.
 - Fixed rejected pipeline task placements so they leave the existing task order intact
 - Improved rollback errors to report when `current` already points to the restored release but a restart, rollback hook or healthcheck failed
 - Removed the Laravel Go and Laravel Rust store options `laravel_assets` and `laravel_migrate`. Remove `laravel:assets` or `laravel:migrate` from the pipeline to skip those steps. Use a custom task for migrations on a single host
-
-> Released at 2026-12-04
 
 ## 0.17.0
 

@@ -18,7 +18,9 @@ Catapult now has two experimental recipes for this: [`laravel_go`](/guide/recipe
 - **Laravel Go** compiles to a single binary with its views and migrations embedded. Catapult delivers the binary and `public/`.
 - **Laravel Rust** compiles to a binary with its migrations embedded, and reads its views from `resources/views/` at runtime. Catapult delivers the binary, `public/` and `resources/views/`.
 
-Frontend assets are built once with your package manager, as Vite output is the same on every platform. Migrations run with `./app migrate --force` in the new release, before publication: a failed migration stops the deployment while the previous release keeps serving. `.env` and `storage/` are shared between releases.
+For `local` and `container` builds, your package manager builds the frontend assets once on the machine running Catapult. With `remote`, each server builds them in its release directory. Migrations run with `./app migrate --force` in the new release, before publication: a failed migration stops the deployment while the previous release keeps serving. `.env` and `storage/` are shared between releases.
+
+For an application without a frontend, remove `laravel:assets` from the pipeline. If you manage migrations separately, remove `laravel:migrate`. In TypeScript, import `remove` from `@catapultjs/deploy` and call it with the task name after loading the recipe. In JSON, list the tasks to skip in the top-level `remove` array. Use a custom task to run migrations on a single host.
 
 ## Same setting, three build locations
 
@@ -28,7 +30,7 @@ The recipes use the same `build.location` setting as Next.js and AdonisJS:
 | ------------------ | ----------------------------------------- | ---------------------------------------------- |
 | `container`        | `golang:1.27-bookworm` image              | `rust:1.99-bookworm` image                     |
 | `local`            | Cross-compiled on your machine, no cgo    | Only on a Linux machine of the server platform |
-| `remote` (default) | On the server: Go, Node.js and npm needed | On the server: Rust, a C compiler, Node.js     |
+| `remote` (default) | On the server: Go, Node.js and npm for assets | On the server: Rust, a C compiler, Node.js and npm for assets     |
 
 `container` is the most portable choice. Catapult reads the architecture and the glibc version of the server, builds for that platform with Docker or Podman, and keeps the module and build caches in volumes: the first Rust build compiles hundreds of crates, later ones take seconds. It also refuses a builder image whose glibc is newer than the server's, which would produce a binary that does not start.
 

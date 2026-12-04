@@ -69,9 +69,13 @@ export default defineConfig({
 
 This is a change from `adonisjs_local`, which installed the production dependencies on the server. Migrations run from the release as before, whatever the location.
 
+## Custom tasks in the build container
+
+With `build.location: 'container'`, attach custom tasks before or after `deploy:build`. Use `container(command)` in a TypeScript task or a `container` step in JSON to generate files before the build or package the output before Catapult uploads it. See the [Next.js recipe guide](/guide/recipes/nextjs#custom-tasks-in-the-build-container) for a JSON example.
+
 ## Checking the Node.js version first
 
-AdonisJS 7 requires Node.js 24. A server still running Node.js 22 used to fail late, at build or at startup. Both recipes now compare the Node.js version of the server with the `engines.node` requirements of your project and of the framework, read from the lockfile, before building anything:
+AdonisJS 7 requires Node.js 24. A server still running Node.js 22 used to fail late, at build or at startup. Before building, both recipes compare the server’s Node.js version with the `engines.node` requirements they can find. They read the project’s requirement from `package.json` and look for the framework’s requirement in `package-lock.json` or the installed package:
 
 ```txt
 @adonisjs/core requires Node.js >=24.0.0, the server runs 22.22.1

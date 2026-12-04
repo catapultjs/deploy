@@ -25,7 +25,7 @@ npx cata rollback [options]
 
 If a task fails after `deploy:publish` and before `deploy:unlock`, Catapult attempts to restore the release that was active immediately before publication. A failed first deployment has no earlier release to restore. An SSH error while reading `current` aborts deployment before publication.
 
-PM2 is reloaded from the restored release, and saved if `pm2:save` is in the pipeline. Services are restarted if `systemd:restart` is present. The application healthcheck is then rerun when configured. Rollback failures are reported; the deployment still fails even when recovery succeeds.
+PM2 is reloaded from the restored release, and saved if `pm2:save` is in the pipeline. Services are restarted if `systemd:restart` is present. The application healthcheck is then rerun when configured. The deployment still fails even when recovery succeeds. If a restart, rollback hook or healthcheck fails after the switch, the error identifies the restored release that `current` now points to and the step that failed.
 
 ## Target and locking rules
 

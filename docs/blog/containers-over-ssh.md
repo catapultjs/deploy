@@ -77,7 +77,7 @@ A container with `restart: always` that crashes on startup can look "running" mo
 
 ## Rollback to the exact images
 
-`npx cata rollback` switches `current` back and recreates the containers recorded by the restored release: same image, same command, same env files. Catapult refuses a rollback before changing anything when the target image is no longer on the server. As with every Catapult deployment, data and migrations are not reversed.
+`npx cata rollback` switches `current` back and recreates the containers recorded by the restored release: same image, same command, same env files. If the target image is missing, registry mode can pull it again by digest before the switch. With SSH transfer, a missing target image blocks the rollback. As with every Catapult deployment, data and migrations are not reversed.
 
 ## Zero downtime with Caddy
 
@@ -92,7 +92,7 @@ web: {
 }
 ```
 
-The new release starts on the idle port, gets checked directly, then Catapult rewrites the Caddy upstream and reloads Caddy. Requests in flight finish on the previous container, which stops after a drain delay. If the deployment fails, Caddy points back to the previous container without restarting anything.
+The new release starts on the idle port, gets checked directly, then Catapult rewrites the Caddy upstream and reloads Caddy. Requests in flight finish on the previous container, which stops after a drain delay. If the deployment fails before `container:retire`, rollback can point Caddy back to the still-running previous container. A later rollback starts the restored release in the idle slot before switching traffic.
 
 ## When SSH streaming is not enough
 
