@@ -25,6 +25,16 @@
  * throws and preserves the pipeline. Decision by Jérémy Chaufourier
  * (GitHub batosai), 2026-12-04.
  *
+ * For every task visible in both build modes, placements and removals affect
+ * both orders, even when the build mode changes afterward. An omitted task
+ * remains available as a placement anchor and for removal. A distinct-task
+ * placement restores an omitted task, self-placement preserves its omission,
+ * and pipeline replacement discards inherited omissions. Decision by Jérémy
+ * Chaufourier (GitHub batosai), 2026-12-04. For every removal of an omitted
+ * task, the old omission is discarded, so a recipe that registers the task
+ * again makes it visible. Decision by Jérémy Chaufourier (GitHub batosai),
+ * 2026-12-05.
+ *
  * The model derives order from last occurrences and the desired neighbors.
  * The driver reads the whole list after each call, so losing a task during a
  * rejected placement is observable even when the expected exception occurs.
@@ -33,7 +43,15 @@
  */
 import { differs, oracleProperty, pass, type Observation } from '@tanstack/oracles'
 import fc from 'fast-check'
-import { after, before, getPipeline, remove, setPipeline } from '../src/pipeline.ts'
+import {
+  after,
+  alternateBefore,
+  before,
+  getPipeline,
+  omitByDefault,
+  remove,
+  setPipeline,
+} from '../src/pipeline.ts'
 
 const taskName = fc.oneof(fc.constantFrom('a', 'b', 'c'), fc.string({ maxLength: 20 }))
 const tasks = fc.array(taskName, { maxLength: 12 })
@@ -375,6 +393,252 @@ oracleProperty({
       law: absentRemovalLaw,
       history: { constructed: 'empty pipeline' },
       corrupt: (trace) => trace.map((item) => ({ ...item, value: { threw: false, pipeline: [] } })),
+    },
+  ],
+})
+
+const upload = 'deploy:update_code'
+const install = 'deploy:install'
+const build = 'deploy:build'
+const packaging = 'app:package'
+const publish = 'deploy:publish'
+const remoteOrder = [upload, install, build, publish]
+const containerOrder = [build, upload, install, publish]
+const modeOrders = [remoteOrder, containerOrder]
+const maintainerDecision = 'Decision by Jérémy Chaufourier (GitHub batosai), 2026-12-04.'
+
+function configureBuildOrder() {
+  setPipeline(remoteOrder)
+  let container = false
+  alternateBefore(upload, build, () => container)
+  return (value: boolean) => {
+    container = value
+  }
+}
+
+function placeInOrder(
+  order: string[],
+  anchor: string,
+  task: string,
+  direction: 'before' | 'after'
+) {
+  return order
+    .filter((name) => name !== task)
+    .flatMap((name) =>
+      name !== anchor ? [name] : direction === 'before' ? [task, name] : [name, task]
+    )
+}
+
+const alternateLaw = 'pipeline changes survive build-mode switches'
+const modeChanges = ['before', 'after', 'remove'] as const
+oracleProperty({
+  id: 'pipeline-build-mode-changes',
+  owns: [
+    'src/pipeline.ts#alternateBefore',
+    'src/pipeline.ts#getPipeline',
+    'src/pipeline.ts#before',
+    'src/pipeline.ts#after',
+    'src/pipeline.ts#remove',
+  ],
+  law: {
+    statement:
+      'For every task visible in both build modes, placements and removals affect both orders even when the build mode changes afterward.',
+    authority:
+      'docs/guide/recipes/nextjs.md, Custom tasks in the build container. ' + maintainerDecision,
+    limits:
+      'One alternate order, with the Next.js build and upload positions, and tasks shared by both modes.',
+  },
+  histories: modeChanges.flatMap((change) =>
+    [false, true].flatMap((active) =>
+      [upload, install, build, publish].map((anchor) => ({ change, active, anchor }))
+    )
+  ),
+  model({ change, anchor }) {
+    const changed = modeOrders.map((order) =>
+      change === 'remove'
+        ? order.filter((task) => task !== anchor)
+        : placeInOrder(order, anchor, packaging, change)
+    )
+    return [...modeOrders, ...changed]
+  },
+  driver({ change, anchor, active }, observe) {
+    try {
+      const select = configureBuildOrder()
+      observe('remote default', getPipeline())
+      select(true)
+      observe('container default', getPipeline())
+      select(active)
+      if (change === 'remove') remove(anchor)
+      else placements[change](anchor, packaging)
+      select(false)
+      observe('remote after change', getPipeline())
+      select(true)
+      observe('container after change', getPipeline())
+    } catch (error) {
+      observe('build-mode operation failed', error)
+    }
+  },
+  check: (_, trace, expected) => compare(alternateLaw, trace, expected),
+  calibrations: [
+    {
+      name: 'leaves the alternate pipeline at its default order',
+      law: alternateLaw,
+      history: { enumerated: 0 },
+      corrupt: (trace) =>
+        trace.map((item, index) => (index === 3 ? { ...item, value: trace[1]?.value } : item)),
+    },
+  ],
+})
+
+const omissionLaw = 'conditional omissions yield to explicit configuration'
+const omissionChanges = [
+  'self',
+  'restore before',
+  'restore after',
+  'before anchor',
+  'after anchor',
+  'remove',
+  'replace',
+] as const
+type OmissionChange = (typeof omissionChanges)[number]
+
+const changeOmission: Record<OmissionChange, () => void> = {
+  'self': () => before(install, install),
+  'restore before': () => before(upload, install),
+  'restore after': () => after(upload, install),
+  'before anchor': () => before(install, packaging),
+  'after anchor': () => after(install, packaging),
+  'remove': () => remove(install),
+  'replace': () => setPipeline([install, upload]),
+}
+
+function omissionExpectation(order: string[], change: OmissionChange, hidden: boolean) {
+  const relative = {
+    'self': order,
+    'restore before': placeInOrder(order, upload, install, 'before'),
+    'restore after': placeInOrder(order, upload, install, 'after'),
+    'before anchor': placeInOrder(order, install, packaging, 'before'),
+    'after anchor': placeInOrder(order, install, packaging, 'after'),
+    'remove': order.filter((name) => name !== install),
+    'replace': [install, upload],
+  }[change]
+  const retainsOmission =
+    change === 'self' || change === 'before anchor' || change === 'after anchor'
+  return hidden && retainsOmission ? relative.filter((name) => name !== install) : relative
+}
+
+oracleProperty({
+  id: 'pipeline-conditional-omissions',
+  owns: [
+    'src/pipeline.ts#omitByDefault',
+    'src/pipeline.ts#getPipeline',
+    'src/pipeline.ts#before',
+    'src/pipeline.ts#after',
+    'src/pipeline.ts#remove',
+    'src/pipeline.ts#setPipeline',
+  ],
+  law: {
+    statement:
+      'For every task omitted by default, self-placement preserves its omission, while explicit placement relative to a different task restores it. Omitted tasks can be anchors or be removed, and replacing the pipeline discards inherited omissions.',
+    authority: 'docs/guide/recipes/adonisjs.md, Build location. ' + maintainerDecision,
+    limits: 'One conditional omission in the AdonisJS build order, followed by one user change.',
+  },
+  histories: omissionChanges.flatMap((change) =>
+    [false, true].map((active) => ({ change, active }))
+  ),
+  model({ change }) {
+    return [
+      remoteOrder,
+      containerOrder.filter((name) => name !== install),
+      omissionExpectation(remoteOrder, change, false),
+      omissionExpectation(containerOrder, change, true),
+    ]
+  },
+  driver({ change, active }, observe) {
+    const select = configureBuildOrder()
+    let container = false
+    const switchMode = (value: boolean) => {
+      container = value
+      select(value)
+    }
+    omitByDefault(install, () => container)
+    observe('remote default', getPipeline())
+    switchMode(true)
+    observe('container default', getPipeline())
+    switchMode(active)
+    changeOmission[change]()
+    switchMode(false)
+    observe('remote after change', getPipeline())
+    switchMode(true)
+    observe('container after change', getPipeline())
+  },
+  check: (_, trace, expected) => compare(omissionLaw, trace, expected),
+  calibrations: [
+    {
+      name: 'keeps the default omission after explicit placement',
+      law: omissionLaw,
+      history: { enumerated: 2 },
+      corrupt: (trace) =>
+        trace.map((item, index) =>
+          index === 3 ? { ...item, value: containerOrder.filter((name) => name !== install) } : item
+        ),
+    },
+  ],
+})
+
+const removalOmissionLaw = 'removed tasks lose their previous omission'
+
+oracleProperty({
+  id: 'pipeline-omission-after-removal',
+  owns: [
+    'src/pipeline.ts#alternateBefore',
+    'src/pipeline.ts#getPipeline',
+    'src/pipeline.ts#omitByDefault',
+    'src/pipeline.ts#remove',
+  ],
+  law: {
+    statement:
+      'For every removal of an omitted task, a later recipe registration makes that task visible without its previous omission.',
+    authority: 'Decision by Jérémy Chaufourier (GitHub batosai), 2026-12-05.',
+    limits:
+      'One removed task registered again in the alternate pipeline, with no new omission rule.',
+  },
+  histories: [upload, build, publish].flatMap((anchor) =>
+    [false, true].map((initiallyActive) => ({ anchor, initiallyActive }))
+  ),
+  model({ anchor, initiallyActive }) {
+    const initial = initiallyActive ? containerOrder : remoteOrder
+    const baseWithoutInstall = remoteOrder.filter((name) => name !== install)
+    return [
+      initial.filter((name) => name !== install),
+      initial.filter((name) => name !== install),
+      placeInOrder(baseWithoutInstall, anchor, install, 'before'),
+    ]
+  },
+  driver({ anchor, initiallyActive }, observe) {
+    try {
+      const select = configureBuildOrder()
+      select(initiallyActive)
+      omitByDefault(install, () => true)
+      observe('initially omitted', getPipeline())
+      remove(install)
+      observe('after removal', getPipeline())
+      alternateBefore(anchor, install, () => true)
+      observe('registered again', getPipeline())
+    } catch (error) {
+      observe('registration failed', error)
+    }
+  },
+  check: (_, trace, expected) => compare(removalOmissionLaw, trace, expected),
+  calibrations: [
+    {
+      name: 'reapplies the removed omission after registration',
+      law: removalOmissionLaw,
+      history: { enumerated: 0 },
+      corrupt: (trace) =>
+        trace.map((item, index) =>
+          index === 2 ? { ...item, value: remoteOrder.filter((name) => name !== install) } : item
+        ),
     },
   ],
 })
