@@ -36,7 +36,7 @@
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "test": "node bin/test.ts",
-    "test:oracles": "oracle-gaps --package . --source src/pipeline/store.ts,src/deployer.ts --seed 20261204"
+    "test:oracles": "oracle-gaps --package . --source src/pipeline/store.ts,src/deployer.ts,recipes/laravel_native/index.ts --seed 20261204"
   },
   "author": "Jeremy Chaufourier jeremy@chaufourier.fr",
   "homepage": "https://catapultjs.com",

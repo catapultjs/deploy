@@ -3,7 +3,7 @@
  * assets, environment checks, migrations run by the application binary, and the
  * deployment pipeline. Internal: imported by laravel_go and laravel_rust.
  */
-import type {} from '../../src/types.ts'
+import type { Config } from '../../src/types.ts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { execa } from 'execa'
@@ -64,7 +64,7 @@ export function deliveredFiles(files: string[]): string[] {
   return existsSync(join(process.cwd(), 'bootstrap', 'ssr')) ? [...files, 'bootstrap/ssr'] : files
 }
 
-let localAssets: Promise<void> | null = null
+const builtLocalAssets = new WeakSet<Config>()
 
 desc('Checks the shared environment file of the server')
 task('laravel:check', async ({ host, logger, paths }: TaskContext) => {
@@ -118,8 +118,7 @@ task('laravel:assets', async ({ host, config, logger, paths }: TaskContext) => {
     })
     return
   }
-  // Static output, identical for every platform: built once on this machine.
-  localAssets ??= (async () => {
+  await buildLocalAssets(config, async () => {
     if (verbose >= Verbose.NORMAL) logger.step(host.name, `build assets locally (${commands})`)
     await execa('bash', ['-c', commands], { cwd: process.cwd(), all: true }).catch(
       (error: unknown) => {
@@ -128,9 +127,15 @@ task('laravel:assets', async ({ host, config, logger, paths }: TaskContext) => {
         })
       }
     )
-  })()
-  await localAssets
+  })
 })
+
+async function buildLocalAssets(config: Config, build: () => Promise<void>): Promise<void> {
+  // A deployment visits hosts sequentially with the same config object.
+  if (builtLocalAssets.has(config)) return
+  await build()
+  builtLocalAssets.add(config)
+}
 
 desc('Runs the database migrations of the release before publication')
 task('laravel:migrate', async ({ host, config, logger, paths }: TaskContext) => {
