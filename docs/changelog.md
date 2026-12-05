@@ -24,7 +24,7 @@ description: Catapult changelog — release history and notable changes.
 - Laravel local and container builds upload frontend directories when present. API-only projects can remove `laravel:assets` and deploy without `public/` or views.
 - Consolidated the options in the [Build configuration guide](/guide/build) and added Laravel configurations for all three build locations. Updated the bundled CatapultJS skill.
 
-> Unreleased
+> Released at 2026-12-05
 
 ## 0.18.0
 
