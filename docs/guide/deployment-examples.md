@@ -98,7 +98,7 @@ deploy:unlock
 
 ## `adonisjs` (local build) + `pm2`
 
-Catapult runs `node ace build` locally and installs production dependencies in `build/`. It uploads the resulting artifact, including `node_modules`, to the new release. Use [`build.location: 'container'`](./recipes/adonisjs#build-location) when native dependencies need to target a different server platform.
+Catapult runs `node ace build` locally and installs production dependencies in `build/`. It uploads the resulting artifact, including `node_modules`, to the new release. Use [`build.location: 'container'`](./container-builds#container-builds) when native dependencies need to target a different server platform.
 
 ```typescript
 import { defineConfig, set } from '@catapultjs/deploy'

@@ -4,10 +4,8 @@
  * deployment pipeline. Internal: imported by laravel_go and laravel_rust.
  */
 import type { Config } from '../../src/types.ts'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { execa } from 'execa'
-import { type TaskContext, task, desc, has, set, initPipeline } from '../../index.ts'
+import { type TaskContext, task, desc, has, set, initPipeline, bin } from '../../index.ts'
 import { Verbose } from '../../src/enums.ts'
 import { q, ssh } from '../../src/utils.ts'
 import { runTask } from '../../src/task.ts'
@@ -53,15 +51,9 @@ function rejectRemovedOptions(): void {
 }
 
 /** Install and build commands of the configured package manager, run as is locally. */
-function assetCommands(config: TaskContext['config']): string {
-  const manager = config.packageManager ?? 'npm'
-  const install = manager === 'npm' ? 'npm ci' : `${manager} install --frozen-lockfile`
-  return `${install} && ${manager} run build`
-}
-
-/** Files delivered next to the binary: the given ones, plus the Inertia SSR bundle when built. */
-export function deliveredFiles(files: string[]): string[] {
-  return existsSync(join(process.cwd(), 'bootstrap', 'ssr')) ? [...files, 'bootstrap/ssr'] : files
+function assetCommands(manager: string, executable = manager): string {
+  const install = manager === 'npm' ? `${executable} ci` : `${executable} install --frozen-lockfile`
+  return `${install} && ${executable} run build`
 }
 
 const builtLocalAssets = new WeakSet<Config>()
@@ -106,9 +98,10 @@ task('laravel:code', async (ctx: TaskContext) => {
 desc('Builds the frontend assets: locally, or in the release when building on the server')
 task('laravel:assets', async ({ host, config, logger, paths }: TaskContext) => {
   rejectRemovedOptions()
-  const commands = assetCommands(config)
+  const manager = config.packageManager ?? 'npm'
   const verbose = verbosity(config)
   if (nativeBuild().location === 'remote') {
+    const commands = assetCommands(manager, q(bin(manager)))
     if (verbose >= Verbose.NORMAL) logger.step(host.name, 'build assets on the server')
     await ssh(host, `set -e\ncd ${q(paths.release)}\n${commands}`).catch((error: unknown) => {
       throw new Error(
@@ -118,6 +111,7 @@ task('laravel:assets', async ({ host, config, logger, paths }: TaskContext) => {
     })
     return
   }
+  const commands = assetCommands(manager)
   await buildLocalAssets(config, async () => {
     if (verbose >= Verbose.NORMAL) logger.step(host.name, `build assets locally (${commands})`)
     await execa('bash', ['-c', commands], { cwd: process.cwd(), all: true }).catch(

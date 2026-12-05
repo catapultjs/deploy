@@ -11,7 +11,7 @@ Where should an application be built before it runs on a server? Until now, Cata
 
 Both answers have a cost. Building on the server needs the package manager, the dev dependencies and enough memory for the build, on a machine that should mostly serve traffic. Building locally avoids that, but your machine is rarely the server: `node_modules` installed on macOS, or on another architecture, contain native modules that will not load on Linux. The classic symptom is a Next.js app whose image route returns a 500 because `sharp` was built for Darwin.
 
-The `nextjs` and `adonisjs` recipes now take a single setting for this: `build.location`.
+The `nextjs` and `adonisjs` recipes now take the shared [`build.location` option](/guide/container-builds#build-locations).
 
 ## Three locations
 

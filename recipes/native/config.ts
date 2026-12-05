@@ -10,6 +10,10 @@ export type BuildLocation = 'remote' | 'local' | 'container'
 export interface NativeBuildConfig {
   /** Where the binary is built: on each server, on this machine, or in a local container. */
   location: BuildLocation
+  /** File name of the binary placed in the release. */
+  binary?: string
+  /** Explicitly selects static or toolchain-native linking for a native build. */
+  static?: boolean
   /** Builder image for `container`; defaults to the toolchain image. */
   image?: string
   /** Local engine for `container`; detected when absent. */
@@ -33,6 +37,8 @@ export interface BuildCommand {
   /** Shell command run in the project directory. It writes the binary in $CATAPULT_OUT. */
   command: string
   env?: Record<string, string>
+  /** Require a Linux executable without a dynamic loader. */
+  requireStatic?: boolean
 }
 
 /**
@@ -46,17 +52,22 @@ export interface Toolchain {
   binary: string
   /** Paths relative to the project delivered next to the binary (local and container builds). */
   files?: string[]
+  /** Project paths delivered only when present in the build workspace. */
+  optionalFiles?: string[]
   /** Default builder image, e.g. golang:1.27-bookworm. */
   image: string
-  /** Command proving the toolchain is installed, e.g. `go version`. */
-  check: string
+  /** Executable and arguments proving the toolchain is installed, e.g. ['go', 'version']. */
+  check: [executable: string, ...args: string[]]
   /** Whether a local build can target another OS or architecture. */
-  crossCompiles: boolean
+  crossCompiles: boolean | ((target: Target) => boolean)
+  /** Whether a native local build depends on the build machine's libc. Defaults to true. */
+  localUsesHostLibc?(env: Record<string, string>): boolean
   /** Builder cache volumes: name suffix to path in the container. */
   containerCaches: Record<string, string>
   /** Environment variables pointing to cache directories under `shared/.cache` on the server. */
   remoteCaches: Record<string, string>
-  build(target: Target, location: BuildLocation): BuildCommand
+  /** The optional compiler is the shell-quoted executable resolved for a remote host. */
+  build(target: Target, location: BuildLocation, compiler?: string): BuildCommand
 }
 
 let registered: Toolchain | null = null
@@ -72,6 +83,7 @@ export function toolchain(): Toolchain {
 }
 
 const IMAGE_PATTERN = /^[a-z0-9][a-z0-9._/:@-]*$/
+export const BINARY_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 
 export function nativeBuild(): NativeBuildConfig {
   const value = get<Partial<NativeBuildConfig> | undefined>('build', {})
@@ -83,6 +95,14 @@ export function nativeBuild(): NativeBuildConfig {
   if (!['remote', 'local', 'container'].includes(location)) {
     throw new Error('build.location must be one of: remote, local, container')
   }
+  if (
+    value.binary !== undefined &&
+    (typeof value.binary !== 'string' || !BINARY_NAME_PATTERN.test(value.binary))
+  ) {
+    throw new Error('build.binary must be a binary name')
+  }
+  if (value.static !== undefined && typeof value.static !== 'boolean')
+    throw new Error('build.static must be a boolean')
   if (
     value.image !== undefined &&
     (typeof value.image !== 'string' || !IMAGE_PATTERN.test(value.image))
@@ -101,7 +121,14 @@ export function nativeBuild(): NativeBuildConfig {
       throw new Error(`build.env.${name} must be a string with a valid name`)
     }
   }
-  return { location, image: value.image, engine: value.engine, env }
+  return {
+    location,
+    binary: value.binary,
+    static: value.static,
+    image: value.image,
+    engine: value.engine,
+    env,
+  }
 }
 
 /** Directory of the local build outputs, one per platform. */

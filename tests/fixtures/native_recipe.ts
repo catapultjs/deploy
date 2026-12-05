@@ -10,12 +10,12 @@ setToolchain({
   binary: 'app',
   files: ['public'],
   image: 'builder/mytool:1',
-  check: 'mytool version',
+  check: ['mytool', 'version'],
   crossCompiles: process.env.MYTOOL_CROSS === '1',
   containerCaches: { cache: '/cache' },
   remoteCaches: { MYTOOL_CACHE: 'mytool' },
-  build: (target, location) => ({
-    command: 'mytool build',
+  build: (target, location, compiler = 'mytool') => ({
+    command: `${compiler} build`,
     env: location === 'local' ? { MYTOOL_ARCH: target.arch } : ({} as Record<string, string>),
   }),
 })

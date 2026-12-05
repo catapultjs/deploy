@@ -324,9 +324,12 @@ export const deployJsonSchema: AnySchemaObject = {
         directus_snapshot_path: nonEmptyString,
         laravel_go_cgo: { type: 'boolean' },
         laravel_rust_bin: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$' },
+        laravel_rust_musl: { type: 'boolean' },
         build: exactObject(
           {
             location: { enum: ['remote', 'local', 'container'] },
+            binary: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$' },
+            static: { type: 'boolean' },
             image: nonEmptyString,
             engine: containerEngine,
             env: {

@@ -24,6 +24,7 @@ const TOOLS = [
   'cat',
   'cp',
   'head',
+  'dd',
   'tail',
   'df',
   'awk',
@@ -375,21 +376,26 @@ fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side, bin: 'go', args, c
 if (args[0] === 'version') process.exit(0)
 const out = args[args.indexOf('-o') + 1]
 fs.mkdirSync(require('node:path').dirname(out), { recursive: true })
-if (side.startsWith('remote')) {
+if (side.startsWith('remote') && !process.env.FAKE_NATIVE_ELF) {
   fs.writeFileSync(out, '#!/bin/sh\\nprintf \\'{"side":"%s","bin":"app","args":["%s"],"cwd":"%s"}\\\\n\\' "$OCI_SIDE" "$*" "$PWD" >> "$OCI_LOG"\\n', { mode: 0o755 })
 } else {
   const arch = { amd64: 'x86_64', arm64: 'aarch64' }[process.env.GOARCH] || process.env.FAKE_ARCH || 'x86_64'
-  const header = Buffer.alloc(64)
+  const header = Buffer.alloc(64 + 56)
   header.writeUInt32BE(0x7f454c46, 0)
   header[4] = 2
   header[5] = 1
   header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
+  header.writeUInt16LE(2, 16)
+  header.writeBigUInt64LE(64n, 32)
+  header.writeUInt16LE(56, 54)
+  header.writeUInt16LE(1, 56)
+  header.writeUInt32LE(process.env.FAKE_GO_DYNAMIC ? 3 : 1, 64)
   fs.writeFileSync(out, header, { mode: 0o755 })
 }
 `
 
-// Fake Cargo: "build" writes target/release/<package name> (or CARGO_TARGET_DIR), an
-// ELF header locally or in a builder image, a logging script on a server.
+// Fake Cargo: "build" writes an ELF header locally or in a builder image, and a
+// logging script on a server. An explicit target adds the target directory level.
 const CARGO = `#!${process.execPath}
 const fs = require('node:fs')
 const path = require('node:path')
@@ -398,16 +404,24 @@ const side = process.env.OCI_SIDE || 'local'
 fs.appendFileSync(process.env.OCI_LOG, JSON.stringify({ side, bin: 'cargo', args, cwd: process.cwd(), env: { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS } }) + '\\n')
 if (args[0] === '--version') process.exit(0)
 const name = /name\\s*=\\s*"([^"]+)"/.exec(fs.readFileSync('Cargo.toml', 'utf8'))[1]
-const out = path.join(process.env.CARGO_TARGET_DIR || 'target', 'release', name)
+const target = args.includes('--target') ? args[args.indexOf('--target') + 1] : ''
+const targetDir = args.includes('--target-dir') ? args[args.indexOf('--target-dir') + 1] : process.env.CARGO_TARGET_DIR || 'target'
+const out = path.join(targetDir, target, 'release', name)
 fs.mkdirSync(path.dirname(out), { recursive: true })
-if (side.startsWith('remote')) {
+if (side.startsWith('remote') && !process.env.FAKE_NATIVE_ELF) {
   fs.writeFileSync(out, '#!/bin/sh\\nprintf \\'{"side":"%s","bin":"app","args":["%s"],"cwd":"%s"}\\\\n\\' "$OCI_SIDE" "$*" "$PWD" >> "$OCI_LOG"\\n', { mode: 0o755 })
 } else {
-  const header = Buffer.alloc(64)
+  const header = Buffer.alloc(64 + 56)
   header.writeUInt32BE(0x7f454c46, 0)
   header[4] = 2
   header[5] = 1
-  header.writeUInt16LE(process.env.FAKE_ARCH === 'aarch64' ? 0xb7 : 0x3e, 18)
+  header.writeUInt16LE(2, 16)
+  const arch = target ? target.split('-')[0] : process.env.FAKE_ARCH
+  header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
+  header.writeBigUInt64LE(64n, 32)
+  header.writeUInt16LE(56, 54)
+  header.writeUInt16LE(1, 56)
+  header.writeUInt32LE(process.env.FAKE_CARGO_DYNAMIC ? 3 : 1, 64)
   fs.writeFileSync(out, header, { mode: 0o755 })
 }
 `
@@ -559,6 +573,8 @@ if (process.env.FAKE_QUADLET_ERROR) {
 
 export interface Remote {
   name: string
+  /** Host executable overrides. $ROOT expands to the scenario directory. */
+  bin?: Record<string, string>
   engines?: string[]
   arch?: string
   nodeVersion?: string
@@ -672,7 +688,7 @@ async function runOci(options: Scenario) {
       sudo: '#!/bin/sh\nexec "$@"\n',
       journalctl: '#!/bin/sh\necho "journal: $*"\n',
       stat: '#!/bin/sh\necho "${FAKE_CGROUP:-cgroup2fs}"\n',
-      ldd: '#!/bin/sh\necho "${FAKE_LDD:-ldd (Debian GLIBC 2.36-9) 2.36}"\n',
+      ldd: '#!/bin/sh\nif [ -z "$OCI_SIDE" ] && [ -n "$FAKE_LOCAL_LDD" ]; then\n  echo "$FAKE_LOCAL_LDD"\nelse\n  echo "${FAKE_LDD:-ldd (Debian GLIBC 2.36-9) 2.36}"\nfi\n',
       mytool: MYTOOL,
       go: GO,
       cargo: CARGO,
@@ -770,6 +786,11 @@ async function runOci(options: Scenario) {
         name: remote.name,
         ssh: `deploy@${remote.name}`,
         deployPath: env.deployPath(remote.name),
+        bin:
+          remote.bin &&
+          Object.fromEntries(
+            Object.entries(remote.bin).map(([name, path]) => [name, path.replaceAll('$ROOT', root)])
+          ),
       })),
       tasks:
         options.tasks ??

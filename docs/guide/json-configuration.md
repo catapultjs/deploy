@@ -128,7 +128,7 @@ Function-valued lifecycle hooks are intentionally excluded from JSON. Static per
 }
 ```
 
-Consult the [recipe guides](/guide/recipes/) for each recipe's supported store keys. Unknown keys are rejected; use a TypeScript or JavaScript config for custom recipes with their own store contract.
+See [Build configuration](./container-builds#configure-the-build) for `store.build` and the [recipe guides](/guide/recipes/) for recipe-specific keys. Unknown keys are rejected; use a TypeScript or JavaScript config for custom recipes with their own store contract.
 
 ## Custom tasks
 

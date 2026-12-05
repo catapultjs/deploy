@@ -71,15 +71,13 @@ module.exports = {
 
 ## Build location
 
-Set `build.location` to choose where the application is built:
+See [Build configuration](../container-builds) for the shared options and [container setup](../container-builds#container-builds).
 
 | Location           | Build                                                                                  | Server needs                    |
 | ------------------ | -------------------------------------------------------------------------------------- | ------------------------------- |
 | `remote` (default) | `npm ci` and `next build` in the release, on the server                                | Node.js and the package manager |
 | `local`            | `next build` on this machine, standalone output uploaded                               | Node.js                         |
 | `container`        | `next build` in a Node.js container of the server platform, standalone output uploaded | Node.js                         |
-
-See [Container builds](../container-builds) for engine and image settings, custom tasks, and cross-architecture builds.
 
 ```typescript
 set('build', { location: 'container' })
@@ -93,16 +91,7 @@ With `local` and `container`, Catapult builds before the upload, copies `.next/s
 
 | Key                  | Type     | Default       | Description                                                                  |
 | -------------------- | -------- | ------------- | ---------------------------------------------------------------------------- |
-| `build`              | `object` | `remote`      | `{ location, image?, engine?, env? }`                                        |
 | `nextjs_server_path` | `string` | `'server.js'` | Server entry relative to the standalone output, with `local` and `container` |
-
-`build.env` passes variables to the install and the build in every location: exported on the server with `remote`, set on this machine with `local`, passed to the container with `container`. For example, to cap the memory of the build:
-
-```typescript
-set('build', { location: 'remote', env: { NODE_OPTIONS: '--max-old-space-size=1024' } })
-```
-
-The cap makes a build that needs more memory fail with `JavaScript heap out of memory` instead of exhausting the server. On a small server, building elsewhere with `local` or `container` avoids the problem.
 
 Before building, in every location, Catapult checks the Node.js version of the server against the `engines.node` requirements of your `package.json` and of `next` (read from the lockfile), and stops the deployment when the server is too old.
 

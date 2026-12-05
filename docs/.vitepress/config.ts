@@ -118,7 +118,7 @@ const config = defineConfig({
               ],
             },
             { text: 'Pipeline', link: '/guide/pipeline' },
-            { text: 'Container builds', link: '/guide/container-builds' },
+            { text: 'Build configuration', link: '/guide/container-builds' },
             { text: 'Hooks', link: '/guide/hooks' },
             { text: 'API Reference', link: '/guide/api' },
             {

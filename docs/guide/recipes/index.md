@@ -35,6 +35,8 @@ Recipes are importable modules that register tasks. Application recipes usually 
 
 ## Choosing a deployment approach
 
+See [Build configuration](../container-builds) for the shared options.
+
 | Application / recipe                                                                                                   | Build location                                           | File transfer                                                                 | Runtime                                                |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `adonisjs`, `astro`, `nestjs`, `nextjs`, `nuxt`, `tanstack`                                                            | Server                                                   | Core upload by default; Git or rsync can replace it                           | Node.js with PM2, systemd, or your own process manager |

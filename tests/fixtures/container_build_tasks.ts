@@ -20,6 +20,8 @@ task('test:package', async () => {
   if (!output) throw new Error(`Unexpected recipe: ${recipe}`)
   if (recipe === 'nextjs') await container('test -d .next/standalone/.next/static')
   await container(`cp generated.txt ${output}/generated.txt`)
+  if (recipe.startsWith('laravel_'))
+    await container('mkdir -p bootstrap/ssr && cp generated.txt bootstrap/ssr/generated.txt')
   if (process.env.FAIL_CONTAINER_TASK) await container('exit 23')
 })
 

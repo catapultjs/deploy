@@ -157,6 +157,8 @@ Avoid combining providers that override `deploy:update_code` (`git`, `rsync`, `a
 
 ## Picking recipes by stack
 
+See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared `build` options.
+
 Inspect the project (`package.json`, lock file, config files) before choosing:
 
 - **Next.js**: `nextjs` for standalone server builds on the server (pair with `git` or `rsync`); `nextjs_local` for a standalone server built locally and uploaded with dependencies included; `nextjs_static` for static export built locally and uploaded from `./out/.` using the core upload unless `rsync` is imported.

@@ -13,13 +13,13 @@ import { failureOutput } from '../oci/output.ts'
 import type { LocalBuild } from './build.ts'
 
 /**
- * Sends the binary and the listed files (relative to the project) to the release, as
- * one tar stream: no rsync needed, on Windows either.
+ * Sends the binary, required paths and available optional paths as one tar stream.
  */
 export async function upload(
   host: Host,
   build: LocalBuild,
   files: string[],
+  optionalFiles: string[],
   release: string,
   logger: CatapultLogger,
   verbose: number,
@@ -29,10 +29,11 @@ export async function upload(
   if (missing.length) {
     throw new Error(`[${host.name}] files to deliver not found: ${missing.join(', ')}`)
   }
-  const what = [build.binary, ...files].join(', ')
+  const delivered = [...files, ...optionalFiles.filter((file) => existsSync(join(source, file)))]
+  const what = [build.binary, ...delivered].join(', ')
   if (verbose >= Verbose.NORMAL) logger.step(host.name, `upload ${what}`)
   const entries = ['-C', build.out, build.binary]
-  if (files.length) entries.push('-C', source, ...files)
+  if (delivered.length) entries.push('-C', source, ...delivered)
   await sendTar(host, entries, `target=${q(release)}`, {
     trace: verbose >= Verbose.TRACE,
   }).catch((error: unknown) => {

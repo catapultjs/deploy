@@ -1,6 +1,6 @@
 import { test } from '@japa/runner'
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { compareVersions, elfPlatform, parseLibc } from '../recipes/native/target.ts'
 import { type Run, R1, scenario } from './helpers/oci_harness.ts'
@@ -30,6 +30,66 @@ async function delivered(run: Run, host = 'web') {
 }
 
 test.group('native — builds', () => {
+  test('uses the host compiler and package manager overrides for Laravel remote builds', async ({
+    assert,
+  }) => {
+    for (const [recipe, compiler, version] of [
+      ['laravel_go', 'go', 'version'],
+      ['laravel_rust', 'cargo', '--version'],
+    ]) {
+      await scenario(
+        {
+          recipe,
+          deploy: true,
+          remotes: [
+            {
+              name: 'web',
+              bin: {
+                [compiler]: '$ROOT/custom tools/compiler',
+                npm: '$ROOT/custom tools/npm',
+              },
+            },
+          ],
+          files: {
+            ...FILES,
+            'Cargo.toml': '[package]\nname = "demo"\n',
+            'package.json': '{"scripts":{"build":"vp build"}}',
+            'package-lock.json': '{}',
+          },
+          async setup(env) {
+            const shared = join(env.deployPath('web'), 'shared')
+            const tools = join(env.root, 'custom tools')
+            await mkdir(shared, { recursive: true })
+            await mkdir(tools)
+            await writeFile(join(shared, '.env'), 'APP_ENV=production\nAPP_KEY=key\n')
+            for (const [name, command] of [
+              ['compiler', compiler],
+              ['npm', 'npm'],
+            ]) {
+              await writeFile(
+                join(tools, name),
+                [
+                  '#!/bin/sh',
+                  `printf '%s\\n' "${name} $1" >> "$(dirname "$0")/calls"`,
+                  `exec ${command} "$@"`,
+                  '',
+                ].join('\n'),
+                { mode: 0o755 }
+              )
+            }
+          },
+        },
+        async (run) => {
+          assert.equal(run.exitCode, 0, run.stderr)
+          assert.equal(
+            await readFile(join(run.env.root, 'custom tools', 'calls'), 'utf8'),
+            `compiler ${version}\nnpm ci\nnpm run\ncompiler build\n`
+          )
+        }
+      )
+    }
+  }).timeout(60_000)
+
   test('builds in a container for the platform of the server, once for all hosts', async ({
     assert,
   }) => {

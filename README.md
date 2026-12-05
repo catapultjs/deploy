@@ -14,7 +14,7 @@ Full documentation at **https://catapultjs.com/**
 - **Versioned releases**: each release lives in `releases/<release>` and is activated through the `current` symlink. Catapult can restore the previous release if deployment fails after publication
 - **Composable pipeline**: insert, remove or replace any task with a single function call, or rewrite the whole sequence
 - **Drop-in recipes**: import once, tasks register themselves and wire into the pipeline
-- **Multi-host**: deploy to one server or several, with per-host configuration
+- **Multi-host**: deploy to one server or several, with per-host configuration and [remote executable paths](https://catapultjs.com/guide/json-configuration#config) through `hosts[].bin`
 - **Healthcheck**: configure an HTTP check to verify the app responds after publication
 
 ## Quick start
@@ -98,10 +98,10 @@ npx cata deploy
 - **Node.js servers.** `adonisjs` and `nextjs` support remote, local, and local container builds. `astro`, `nestjs`, `nuxt`, and `tanstack` cover other server frameworks. Use `pm2` or `systemd` to manage processes.
 - **Static sites.** `astro_static`, `nextjs_static`, `nuxt_static`, and `vitepress` build locally and deploy the generated output.
 - **Container workloads (experimental).** `compose` deploys a Compose stack, `container` runs services from one image with Docker or Podman, and `quadlet` runs Podman containers through systemd. Images can be streamed over SSH, transferred through a registry, or built on the server.
-- **Compiled binaries (experimental).** `laravel_go` and `laravel_rust` deploy compiled applications and run migrations before publication.
+- **Compiled binaries (experimental).** `laravel_go` and `laravel_rust` support remote, local, and local container builds and run migrations before publication.
 - **Infrastructure.** `git` and `rsync` provide alternative file transfers. `caddy`, `directus`, and `redis` add service-specific tasks.
 
-See the [recipe catalog](https://catapultjs.com/guide/recipes/) and the [container build guide](https://catapultjs.com/guide/container-builds) for build and runtime requirements. For upgrades, see the [changelog](https://catapultjs.com/changelog#_0-18-0). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
+See the [recipe catalog](https://catapultjs.com/guide/recipes/) for runtime requirements and the [build configuration guide](https://catapultjs.com/guide/container-builds) for build locations and shared options. For upgrades, see the [changelog](https://catapultjs.com/changelog#_0-18-0). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
 
 ## Requirements
 

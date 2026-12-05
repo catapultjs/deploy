@@ -1,0 +1,17 @@
+{
+  "$schema": "https://catapultjs.com/schema/deploy.schema.json",
+  "version": 1,
+  "recipes": ["laravel_rust", "rsync"],
+  "config": {
+    "hosts": [
+      {
+        "name": "production",
+        "ssh": "deploy@example.com",
+        "deployPath": "/home/deploy/laravel-rust"
+      }
+    ]
+  },
+  "store": {
+    "rsync_excludes": ["node_modules", ".catapult", "target", "public/build", ".env", "storage"]
+  }
+}

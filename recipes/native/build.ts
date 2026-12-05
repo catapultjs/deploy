@@ -10,6 +10,7 @@ import { join, posix } from 'node:path'
 import type { Host } from '../../src/types.ts'
 import type { CatapultLogger } from '../../src/logger.ts'
 import { Verbose } from '../../src/enums.ts'
+import { bin } from '../../src/task.ts'
 import { q, ssh } from '../../src/utils.ts'
 import { platformFromArch, project } from '../oci/config.ts'
 import { localEngine } from '../oci/engine.ts'
@@ -22,7 +23,14 @@ import {
   outputDir,
   toolchain,
 } from './config.ts'
-import { compareVersions, elfPlatform, parseLibc } from './target.ts'
+import {
+  compareVersions,
+  elfIsStatic,
+  elfPlatform,
+  localPlatform,
+  parseLibc,
+  type ElfReader,
+} from './target.ts'
 
 export interface Request {
   host: Host
@@ -38,10 +46,6 @@ export interface LocalBuild {
 }
 
 const CONTAINER_ROOT = '/src'
-
-function localPlatform(): string | null {
-  return process.platform === 'linux' ? platformFromArch(process.arch) : null
-}
 
 function libcError(
   host: Host,
@@ -60,17 +64,34 @@ function libcError(
   return null
 }
 
-export async function checkBinary(request: Request, file: string): Promise<void> {
+export async function checkBinary(
+  request: Request,
+  file: string,
+  requireStatic = false
+): Promise<void> {
   const handle = await open(file, 'r').catch(() => null)
   if (!handle) throw new Error(`[${request.host.name}] the build did not produce ${file}`)
-  const header = Buffer.alloc(20)
-  await handle.read(header, 0, 20, 0)
-  await handle.close()
+  try {
+    await checkElf(request, file, requireStatic, async (offset, length) => {
+      const buffer = Buffer.alloc(length)
+      const { bytesRead } = await handle.read(buffer, 0, length, offset)
+      return buffer.subarray(0, bytesRead)
+    })
+  } finally {
+    await handle.close()
+  }
+}
+
+async function checkElf(request: Request, file: string, requireStatic: boolean, read: ElfReader) {
+  const header = await read(0, requireStatic ? 64 : 20)
   const platform = elfPlatform(header)
   if (platform !== request.target.platform) {
     throw new Error(
       `[${request.host.name}] ${file} is ${platform ? `a ${platform} binary` : 'not a Linux binary'} but the server runs ${request.target.platform}`
     )
+  }
+  if (requireStatic && !(await elfIsStatic(header, read))) {
+    throw new Error(`[${request.host.name}] expected a statically linked Linux binary at ${file}`)
   }
 }
 
@@ -81,7 +102,9 @@ function step(request: Request, message: string) {
 /** Refuses a local build that cannot produce a binary for the server platform. */
 export function assertLocalBuild(tool: Toolchain, host: Host, target: Target): void {
   const local = localPlatform()
-  if (local !== target.platform && !tool.crossCompiles) {
+  const canCrossCompile =
+    typeof tool.crossCompiles === 'function' ? tool.crossCompiles(target) : tool.crossCompiles
+  if (local !== target.platform && !canCrossCompile) {
     throw new Error(
       `[${host.name}] ${tool.name} cannot build ${target.platform} binaries on this machine (${local ?? process.platform}): use build.location "container" or "remote"`
     )
@@ -92,14 +115,18 @@ async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild
   const root = process.cwd()
   const local = localPlatform()
   assertLocalBuild(tool, request.host, request.target)
-  if (local === request.target.platform) {
+  const { command, env: toolEnv, requireStatic } = tool.build(request.target, 'local')
+  const env = { ...toolEnv, ...nativeBuild().env }
+  if (
+    !requireStatic &&
+    local === request.target.platform &&
+    tool.localUsesHostLibc?.(env) !== false
+  ) {
     const ldd = await execa('sh', ['-c', 'ldd --version 2>&1 | head -n 1'], { reject: false })
     const message = libcError(request.host, 'this machine', parseLibc(ldd.stdout), request.target)
     if (message) throw new Error(message)
   }
   const out = outputDir(root, request.target.platform)
-  const { command, env: toolEnv } = tool.build(request.target, 'local')
-  const env = { ...toolEnv, ...nativeBuild().env }
   step(request, `build ${tool.binary} (${request.target.platform}) locally`)
   if (request.verbose >= Verbose.TRACE) request.logger.cmd(command)
   await execa('mkdir', ['-p', out])
@@ -115,7 +142,7 @@ async function buildLocal(tool: Toolchain, request: Request): Promise<LocalBuild
       { cause: error }
     )
   })
-  await checkBinary(request, `${out}/${tool.binary}`)
+  await checkBinary(request, `${out}/${tool.binary}`, requireStatic)
   return { out, binary: tool.binary }
 }
 
@@ -127,6 +154,8 @@ export interface BuilderRun {
   /** Shell commands run in the project mounted on /src. They write their outputs in $CATAPULT_OUT. */
   commands: string[]
   env?: Record<string, string>
+  /** Skip builder/server libc comparison when the artifact will be verified as static. */
+  requireStatic?: boolean
   /** Cache volumes: name suffix to path in the container. */
   caches?: Record<string, string>
   /** Prefix of the cache volume names, e.g. go. */
@@ -135,7 +164,7 @@ export interface BuilderRun {
 
 /**
  * Runs a command in a builder image of the server platform, with the project mounted
- * on /src. Refuses an image whose libc the server cannot run. Returns the local
+ * on /src. Checks libc compatibility for builds that may link dynamically. Returns the local
  * directory of $CATAPULT_OUT.
  */
 export async function runInBuilder(request: Request, run: BuilderRun): Promise<string> {
@@ -202,8 +231,10 @@ async function configureBuilder(request: Request, run: BuilderRun) {
       `[${request.host.name}] could not run ${image} for ${platform} with ${engine}: ${failureOutput(probe) || 'unknown error'}`
     )
   }
-  const message = libcError(request.host, image, parseLibc(probe.stdout), request.target)
-  if (message) throw new Error(message)
+  if (!run.requireStatic) {
+    const message = libcError(request.host, image, parseLibc(probe.stdout), request.target)
+    if (message) throw new Error(message)
+  }
   if (platformFromArch(process.arch) !== platform) {
     request.logger.warning(
       `building ${platform} on ${platformFromArch(process.arch)}: emulation can be slow`,
@@ -260,15 +291,16 @@ async function configureBuilder(request: Request, run: BuilderRun) {
 
 async function buildContainer(tool: Toolchain, request: Request): Promise<LocalBuild> {
   const config = nativeBuild()
-  const { command, env } = tool.build(request.target, 'container')
+  const { command, env, requireStatic } = tool.build(request.target, 'container')
   const out = await runInBuilder(request, {
     image: config.image ?? tool.image,
     commands: [command],
     env,
+    requireStatic,
     caches: tool.containerCaches,
     cacheName: tool.name,
   })
-  await checkBinary(request, `${out}/${tool.binary}`)
+  await checkBinary(request, `${out}/${tool.binary}`, requireStatic)
   return { out, binary: tool.binary }
 }
 
@@ -295,7 +327,12 @@ export async function buildRemote(
   paths: { release: string; shared: string }
 ): Promise<void> {
   const tool = toolchain()
-  const { command, env: toolEnv } = tool.build(request.target, 'remote')
+  const {
+    command,
+    env: toolEnv,
+    requireStatic,
+  } = tool.build(request.target, 'remote', q(bin(tool.check[0])))
+  const file = posix.join(paths.release, tool.binary)
   const env = { ...toolEnv, ...nativeBuild().env }
   const caches = Object.fromEntries(
     Object.entries(tool.remoteCaches).map(([name, dir]) => [name, `${paths.shared}/.cache/${dir}`])
@@ -309,7 +346,7 @@ export async function buildRemote(
     ...exports,
     `cd ${q(paths.release)}`,
     command,
-    `test -x ${q(`${paths.release}/${tool.binary}`)}`,
+    `test -x ${q(file)}`,
   ].join('\n')
   step(request, `build ${tool.binary} on the server`)
   const { stdout } = await ssh(request.host, script, {
@@ -321,4 +358,18 @@ export async function buildRemote(
     )
   })
   if (request.verbose >= Verbose.DEBUG && stdout.trim()) request.logger.log(stdout.trim())
+  if (requireStatic) {
+    await checkElf(request, file, true, async (offset, length) => {
+      const { stdout: encoded } = await ssh(
+        request.host,
+        `set -o pipefail\n${q(bin('dd'))} if=${q(file)} bs=1 skip=${offset} count=${length} status=none | base64`
+      ).catch((error: unknown) => {
+        throw new Error(
+          `[${request.host.name}] could not read ELF headers from ${file}: ${failureOutput(error)}`,
+          { cause: error }
+        )
+      })
+      return Buffer.from(encoded, 'base64')
+    })
+  }
 }

@@ -26,7 +26,7 @@ Use this version when you want a file sync workflow instead of a Git-based deplo
 
 This file switches to a local build workflow.
 
-It uses the `adonisjs` recipe with `build.location` set to `local` to:
+It uses the `adonisjs` recipe with [`build.location`](https://catapultjs.com/guide/container-builds#build-locations) set to `local` to:
 
 - run `node ace build` locally
 - install production dependencies locally in `build/`

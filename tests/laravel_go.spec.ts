@@ -49,6 +49,60 @@ test.group('laravel_go — builds', () => {
     )
   }).timeout(60_000)
 
+  test('verifies static Go binaries in remote and container builds', async ({ assert }) => {
+    for (const location of ['remote', 'container']) {
+      const options = {
+        recipe: 'laravel_go',
+        deploy: true,
+        files: PROJECT,
+        setup: sharedEnv(),
+        remove: ['laravel:migrate'],
+        store: { build: { location, static: true, image: 'builder/golang' } },
+        env: { FAKE_NATIVE_ELF: '1', FAKE_IMAGE_LDD: 'ldd (GNU libc) 2.44' },
+      }
+      await scenario(options, (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        assert.equal(
+          tool(run, 'go').find((call) => call.args[0] === 'build')?.env?.CGO_ENABLED,
+          '0'
+        )
+        assert.isTrue(existsSync(join(run.env.deployPath('web'), 'current')))
+      })
+      await scenario({ ...options, env: { ...options.env, FAKE_GO_DYNAMIC: '1' } }, (run) => {
+        assert.equal(run.exitCode, 1)
+        assert.include(run.stderr, 'expected a statically linked Linux binary')
+        assert.isFalse(existsSync(join(run.env.deployPath('web'), 'current')))
+      })
+    }
+  }).timeout(60_000)
+
+  test('deploys a renamed Go binary in every build location', async ({ assert }) => {
+    for (const location of ['local', 'container', 'remote']) {
+      await scenario(
+        {
+          recipe: 'laravel_go',
+          deploy: true,
+          files: PROJECT,
+          setup: sharedEnv(),
+          remove: location === 'remote' ? [] : ['laravel:migrate'],
+          store: { build: { location, binary: 'web-server', image: 'builder/golang' } },
+        },
+        (run) => {
+          assert.equal(run.exitCode, 0, run.stderr)
+          const release = run.env.releasePath('web', R1)
+          assert.isTrue(existsSync(join(release, 'web-server')), location)
+          assert.isFalse(existsSync(join(release, 'app')), location)
+          if (location === 'remote') {
+            assert.deepEqual(
+              tool(run, 'app').map((call) => call.args.join(' ')),
+              ['migrate --force']
+            )
+          }
+        }
+      )
+    }
+  }).timeout(60_000)
+
   test('builds in a container and delivers the binary with the assets', async ({ assert }) => {
     await scenario(
       {
@@ -116,6 +170,53 @@ test.group('laravel_go — builds', () => {
         assert.equal(elfPlatform(binary), 'linux/arm64')
       }
     )
+  }).timeout(60_000)
+
+  test('builds locally without cgo when the server has an older glibc', async ({ assert }) => {
+    await scenario(
+      {
+        recipe: 'laravel_go',
+        deploy: true,
+        files: PROJECT,
+        setup: sharedEnv(),
+        ...WITHOUT_MIGRATIONS,
+        remotes: [{ name: 'web', arch: process.arch === 'arm64' ? 'aarch64' : 'x86_64' }],
+        env: {
+          FAKE_LOCAL_LDD: 'ldd (GNU libc) 2.44',
+          FAKE_LDD: 'ldd (GNU libc) 2.43',
+        },
+        store: { build: { location: 'local', static: true }, laravel_go_cgo: true },
+      },
+      (run) => {
+        assert.equal(run.exitCode, 0, run.stderr)
+        const build = tool(run, 'go').find((call) => call.args[0] === 'build')
+        assert.equal(build?.env?.CGO_ENABLED, '0')
+      }
+    )
+  }).timeout(60_000)
+
+  test('supports cgo with either local build option', async ({ assert }) => {
+    const stores = [
+      { build: { location: 'local' }, laravel_go_cgo: true },
+      { build: { location: 'local', static: false }, laravel_go_cgo: false },
+    ]
+    for (const store of stores) {
+      await scenario(
+        {
+          recipe: 'laravel_go',
+          deploy: true,
+          files: PROJECT,
+          setup: sharedEnv(),
+          ...WITHOUT_MIGRATIONS,
+          store,
+        },
+        (run) => {
+          assert.equal(run.exitCode, 0, run.stderr)
+          const build = tool(run, 'go').find((call) => call.args[0] === 'build')
+          assert.equal(build?.env?.CGO_ENABLED, '1')
+        }
+      )
+    }
   }).timeout(60_000)
 
   test('builds on the server from the delivered code, then migrates', async ({ assert }) => {

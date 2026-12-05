@@ -37,9 +37,30 @@ Laravel for Go is open-sourced software licensed under the [MIT license](https:/
 
 This example deploys with [`recipes/laravel_go`](https://catapultjs.com/guide/recipes/laravel_go) (experimental).
 
-1. Install the dependencies (`npm install`), which also creates the `package-lock.json` used by the deployment.
-2. Adapt `deploy.ts` (host, `deployPath`) and the systemd units in `deploy/` (user, paths).
-3. Run `npx cata deploy:setup`, then create `shared/.env` on the server with at least `APP_ENV=production`, `APP_KEY`, `APP_URL`, `DATABASE_URL`, and `SERVER_PORT=8000`.
-4. Run `npx cata deploy`. The binary is built in a local container by default: set `BUILD=remote` to build on the server, or `BUILD=local` to cross-compile on this machine.
+Run `npm install` in this directory to install Catapult and generate the `package-lock.json` used for frontend builds. Choose one of the configuration files below.
+
+### TypeScript configurations by build location
+
+See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared options.
+
+| File | Build location |
+| --- | --- |
+| [`deploy.config.remote.ts`](./deploy.config.remote.ts) | On the server after uploading the source with rsync |
+| [`deploy.config.local.ts`](./deploy.config.local.ts) | On your workstation or CI runner, with a static binary |
+| [`deploy.config.container.ts`](./deploy.config.container.ts) | In a local Docker or Podman build container |
+
+All three configurations run the application with the systemd units in `deploy/`. Replace the placeholder SSH target and adapt the unit files if you change the deployment path or service user. The local configuration needs Go on the build machine.
+
+Use the same file for setup and deploy. Create `shared/.env` on the server after setup with `APP_ENV=production`, `APP_KEY`, `APP_URL`, `DATABASE_URL` and `SERVER_PORT=8000`. The remote configuration builds on the server:
+
+```bash
+npx cata deploy:setup --config deploy.config.remote.ts
+# Create shared/.env on the server before deploying.
+npx cata deploy --config deploy.config.remote.ts
+```
+
+### Minimal JSON configuration
+
+[`deploy.config.example.json`](./deploy.config.example.json) uses the default remote build and uploads the source with rsync. Replace the placeholder SSH target, then use `--config deploy.config.example.json` for both setup and deploy. Manage the application process separately or use one of the TypeScript configurations for systemd integration.
 
 To deploy the application as a container image instead, use `Containerfile` with `npx cata deploy --config deploy.container.ts` ([guide](https://catapultjs.com/guide/laravel-containers)).
