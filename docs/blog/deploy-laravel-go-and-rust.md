@@ -1,41 +1,42 @@
 ---
-title: Build Laravel Go and Laravel Rust locally and deploy over SSH
-date: 2026-12-03
+title: Deploy Laravel Go and Laravel Rust over SSH
+date: 2026-12-05
 author: Jérémy Chaufourier
-description: Cross-compile Laravel Go and Laravel Rust on your workstation or CI runner and deploy the binary over SSH with Catapult.
+description: Build Laravel Go and Laravel Rust on the server, locally, or in a container and deploy the Linux executable over SSH with Catapult.
 ---
 
-# Build Laravel Go and Laravel Rust locally and deploy over SSH
+# Deploy Laravel Go and Laravel Rust over SSH
 
-[Laravel Go](https://laravel.com/go) and [Laravel Rust](https://laravel.com/rust) bring the Laravel developer experience to compiled languages. Both are in beta, and both change what a deployment looks like: instead of shipping PHP sources and running Composer on the server, you ship a binary.
+[Laravel Go](https://laravel.com/go) and [Laravel Rust](https://laravel.com/rust) bring the Laravel developer experience to compiled languages. Catapult builds a Linux executable, delivers it over SSH and can run your migrations before switching to the new release.
 
-Catapult’s experimental [Laravel Go](/guide/recipes/laravel_go) and [Laravel Rust](/guide/recipes/laravel_rust) recipes can build the binary on your workstation or CI runner and upload it over SSH. Select a [static local build](/guide/container-builds#static-linking) in your deploy config:
+## Choose where to build
 
-```typescript
-set('build', { location: 'local', static: true })
-```
+Both recipes use the same [build configuration](/guide/container-builds). Omit `build` to compile on the server. Select `local` for a workstation or CI runner with the required toolchain, or `container` to compile in a local builder image for the server platform. The deployed application runs directly on the server.
 
-## Build for the server’s architecture
+| `build.location`   | What Catapult delivers                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `remote` (default) | Source code. The server builds it in the new release.       |
+| `local`            | The executable built on your workstation or CI runner.      |
+| `container`        | The executable built in a local Docker or Podman container. |
 
-Catapult reads the server architecture before compiling and checks the resulting Linux ELF binary before upload.
+For a remote build, `hosts[].bin` can point Catapult to a specific `go`, `cargo` or package manager executable on that host. [Remote builds](/guide/container-builds#remote-builds)
 
-- **Go** cross-compiles with `CGO_ENABLED=0`, `GOOS=linux` and `GOARCH` set to the server architecture. You can build from macOS too. [Go local builds](/guide/recipes/laravel_go#build-locally)
-- **Rust** uses Cargo locally. With a static build, Catapult selects the musl target for a Linux x64 or ARM64 server. Install the Rust target and the musl C toolchain required by native crates. [Rust local builds](/guide/recipes/laravel_rust#build-locally)
+## Build a static executable
 
-For a Linux ARM64 server, run `rustup target add aarch64-unknown-linux-musl` on your build machine. Once the toolchain is configured, Catapult runs Cargo with `--target aarch64-unknown-linux-musl` and picks up the binary from the target-specific release directory.
+Set `build.static: true` in any of the three modes. Go builds with `CGO_ENABLED=0`. Rust uses the musl target for Linux x64 or ARM64. Install the Rust target and any required musl C toolchain where Cargo runs, including in the builder image for a container build. Catapult checks the executable’s architecture and rejects a binary with a dynamic loader before publication. [Static linking and musl setup](/guide/container-builds#static-linking)
 
 ## What gets deployed
 
-- **Laravel Go** compiles to a single binary with its views and migrations embedded. Catapult delivers the binary and `public/`.
-- **Laravel Rust** compiles to a binary with its migrations embedded, and reads its views from `resources/views/` at runtime. Catapult delivers the binary, `public/` and `resources/views/`.
+- **Laravel Go** embeds its views and migrations in the executable. The default executable name is `app`.
+- **Laravel Rust** embeds its migrations and reads views from `resources/views/` at runtime. The executable keeps the selected Cargo binary name by default.
 
-Your package manager builds the frontend assets once on the machine running Catapult. Catapult runs the binary with `migrate --force` in the new release, before publication: a failed migration stops the deployment while the previous release keeps serving. `.env` and `storage/` are shared between releases.
+For local and container builds, Catapult uploads the executable and any available frontend directories. For an API without a frontend, remove `laravel:assets` from the pipeline. Catapult skips frontend compilation and can publish the executable without those directories. For remote builds, the assets build runs in the release on the server.
 
-For an application without a frontend, remove `laravel:assets` from the pipeline. If you manage migrations separately, remove `laravel:migrate`. In TypeScript, import `remove` from `@catapultjs/deploy` and call it with the task name after loading the recipe. In JSON, list the tasks to skip in the top-level `remove` array. Use a custom task to run migrations on a single host.
+Catapult runs the deployed executable with `migrate --force` before publication. A failed migration stops the deployment before `current` changes. The `.env` file and `storage/` are shared between releases. If you run migrations separately, remove `laravel:migrate` from the pipeline.
 
-## A Laravel Go deployment
+## Deploy a static Go binary with systemd
 
-The recipes choose no process manager. With systemd, install your units from the project and restart them after publication:
+This example builds locally and uses `build.binary` to name the executable `server`. The systemd units use that same name, and Catapult uses it for migrations.
 
 ```typescript
 // deploy.ts
@@ -43,7 +44,7 @@ import { after, before, defineConfig, set } from '@catapultjs/deploy'
 import '@catapultjs/deploy/recipes/laravel_go'
 import '@catapultjs/deploy/recipes/systemd'
 
-set('build', { location: 'local', static: true })
+set('build', { location: 'local', static: true, binary: 'server' })
 
 set('systemd_services', ['myapp-server', 'myapp-worker'])
 set('systemd_unit_files', ['deploy/myapp-server.service', 'deploy/myapp-worker.service'])
@@ -64,31 +65,28 @@ export default defineConfig({
 
 ```ini
 # deploy/myapp-server.service
+[Unit]
+Description=My Laravel application
+After=network.target
+
 [Service]
 User=deploy
 WorkingDirectory=/srv/myapp/current
-ExecStart=/srv/myapp/current/app
+ExecStart=/srv/myapp/current/server
 Restart=always
 TimeoutStopSec=25
+
+[Install]
+WantedBy=multi-user.target
 ```
 
-The worker unit runs `app queue:work`, and the scheduler runs every minute with cron or a systemd timer. Laravel Go stops gracefully on `SIGTERM`, so a restart lets requests in flight finish. A rollback switches `current` back, and `systemd:restart` restarts the units on the previous binary.
+The worker unit runs `/srv/myapp/current/server queue:work`. Adapt the host and paths, run `npx cata deploy:setup`, create `shared/.env` with the production settings, then run `npx cata deploy`. On rollback, Catapult switches `current` to the previous release and restarts the units.
 
-For Laravel Rust, the config is the same with `recipes/laravel_rust`: the binary takes the name of your Cargo package, or `laravel_rust_bin`.
+For Laravel Rust, load `recipes/laravel_rust` and prepare the musl toolchain for the same static build. `laravel_rust_bin` selects which Cargo executable to deliver, and `build.binary` controls its name in the release. [Executable names](/guide/container-builds#executable-name)
 
 ## Complete examples
 
-The repository includes two complete examples, with PostgreSQL, systemd units and deploy configs: [`examples/laravel-go`](https://github.com/catapultjs/deploy/tree/main/examples/laravel-go) and [`examples/laravel-rust`](https://github.com/catapultjs/deploy/tree/main/examples/laravel-rust).
-
-## Build locations
-
-| Location           | Laravel Go                                          | Laravel Rust                                         |
-| ------------------ | --------------------------------------------------- | ---------------------------------------------------- |
-| `local`            | Cross-compiles for Linux without cgo by default     | Builds locally or cross-compiles for glibc x64/ARM64 |
-| `remote` (default) | Builds on the server with Go                        | Builds on the server with Rust and a C compiler      |
-| `container`        | Builds in a local container for the server platform | Builds in a local container for the server platform  |
-
-See [Container builds](/guide/container-builds#container-builds) for that setup.
+The [Laravel Go example](https://github.com/catapultjs/deploy/tree/main/examples/laravel-go) and the [Laravel Rust example](https://github.com/catapultjs/deploy/tree/main/examples/laravel-rust) include PostgreSQL settings, systemd units and a TypeScript configuration for each build location. Each also includes a minimal JSON configuration for a remote build. Follow the [Go recipe guide](/guide/recipes/laravel_go) or the [Rust recipe guide](/guide/recipes/laravel_rust) for the full setup.
 
 ## Beta on both sides
 
