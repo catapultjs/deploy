@@ -101,7 +101,7 @@ npx cata deploy
 - **Compiled binaries (experimental).** `laravel_go` and `laravel_rust` support remote, local, and local container builds and run migrations before publication.
 - **Infrastructure.** `git` and `rsync` provide alternative file transfers. `caddy`, `directus`, and `redis` add service-specific tasks.
 
-See the [recipe catalog](https://catapultjs.com/guide/recipes/) for runtime requirements and the [build configuration guide](https://catapultjs.com/guide/build) for build locations and shared options. For upgrades, see the [changelog](https://catapultjs.com/changelog#_0-18-0). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
+See the [recipe catalog](https://catapultjs.com/guide/recipes/) for runtime requirements and the [build configuration guide](https://catapultjs.com/guide/build) for build locations and shared options. For upgrades, see the [changelog](https://catapultjs.com/changelog). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
 
 ## Requirements
 
