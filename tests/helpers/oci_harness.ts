@@ -578,7 +578,7 @@ export interface OciEnv {
   root: string
   deployPath: (host: string) => string
   releasePath: (host: string, release: string) => string
-  /** Rootless Quadlet directory of the fake servers (they share HOME). */
+  /** Rootless Quadlet directory of the fake servers (they share XDG_CONFIG_HOME). */
   quadletDir: string
   /** TMPDIR of the fake servers: temporary files must not be left there. */
   tmpDir: string
@@ -640,12 +640,13 @@ async function runOci(options: Scenario) {
   const log = join(root, 'calls.jsonl')
   const tools = join(root, 'tools')
   const shared = join(root, 'shared-bin')
+  const configHome = join(root, '.config')
   const remotes = options.remotes ?? [{ name: 'web' }]
   const env: OciEnv = {
     root,
     deployPath: (host) => join(root, 'srv', host),
     releasePath: (host, release) => join(root, 'srv', host, 'releases', release),
-    quadletDir: join(root, '.config', 'containers', 'systemd'),
+    quadletDir: join(configHome, 'containers', 'systemd'),
     tmpDir: join(root, 'tmp'),
   }
 
@@ -782,6 +783,7 @@ async function runOci(options: Scenario) {
       env: {
         PATH: [join(root, 'local-bin'), shared, tools].join(delimiter),
         HOME: root,
+        XDG_CONFIG_HOME: configHome,
         TMPDIR: env.tmpDir,
         OCI_STATE: state,
         OCI_LOG: log,
