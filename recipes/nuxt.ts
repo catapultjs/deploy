@@ -4,7 +4,20 @@
  * This recipe builds and deploys a Nuxt app directly on the remote server.
  */
 import type {} from '../src/types.ts'
-import { task, desc, run, get, set, cd, after, pmExec } from '../index.ts'
+import {
+  task,
+  desc,
+  run,
+  get,
+  set,
+  cd,
+  after,
+  pmExec,
+  alternateBefore,
+  omitByDefault,
+  type TaskContext,
+} from '../index.ts'
+import { buildStaticSite, staticSiteBuild } from './node/static.ts'
 
 declare module '../src/types.ts' {
   interface TaskRegistry {
@@ -15,9 +28,12 @@ declare module '../src/types.ts' {
 set('shared_files', ['.env'])
 set('nuxt_path', get('source_path', ''))
 
-desc('Builds the Nuxt app')
-task('deploy:build', () => {
+desc('Builds Nuxt on the server or generates a static site locally')
+task('deploy:build', async (ctx: TaskContext) => {
   const nuxtPath = get<string>('nuxt_path')
+  if (staticSiteBuild()) {
+    return buildStaticSite(ctx, 'nuxt generate', nuxtPath, '.output/public')
+  }
   cd(`{{release_path}}/${nuxtPath}`)
   run(`${pmExec('nuxt')} build`)
 })
@@ -31,3 +47,6 @@ task('nuxt:generate', () => {
 
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
+alternateBefore('deploy:lock', 'deploy:build', staticSiteBuild)
+omitByDefault('deploy:install', staticSiteBuild)
+omitByDefault('deploy:shared', staticSiteBuild)

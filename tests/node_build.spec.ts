@@ -26,6 +26,33 @@ const remoteNpm = (run: Run) =>
   run.calls.filter((call) => call.bin === 'npm' && call.side.startsWith('remote'))
 const read = (file: string) => readFile(file, 'utf8')
 
+test.group('static site builds', () => {
+  test('publishes the generated site with the main Astro, Next.js and Nuxt recipes', async ({
+    assert,
+  }) => {
+    for (const recipe of ['astro', 'nextjs', 'nuxt']) {
+      await scenario(
+        {
+          recipe,
+          deploy: true,
+          files: { 'private-source.txt': 'project source', '.env': 'APP_ENV=local' },
+          store: { build: { location: 'local', static: true, env: { BUILD_ENV_PROBE: 'static' } } },
+          env: { FAKE_STATIC_SITE: '1', FAKE_NODE_MISSING: '1' },
+        },
+        async (run) => {
+          assert.equal(run.exitCode, 0, run.stderr)
+          const release = run.env.releasePath('web', R1)
+          assert.equal(await read(join(release, 'index.html')), '<h1>static</h1>')
+          assert.isFalse(existsSync(join(release, 'private-source.txt')))
+          assert.isFalse(existsSync(join(release, '.env')))
+          assert.lengthOf(remoteNpm(run), 0)
+          assert.equal(run.calls.find((call) => call.bin === 'npm')?.buildEnv, 'static')
+        }
+      )
+    }
+  }).timeout(60_000)
+})
+
 test.group('nextjs — build locations', () => {
   test('runs custom tasks in the Next.js build container and always removes it', async ({
     assert,

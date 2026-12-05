@@ -80,7 +80,7 @@ You can still prepare the runtime yourself before the action, for example with `
 
 ## Build in CI
 
-The runner already has the project dependencies installed by the action, so it can build the application and send a ready-to-run release: the server then needs no package manager, no dev dependencies and no build memory. Set [`build.location`](./container-builds#build-locations) to `local` in the recipes that support it:
+The runner already has the project dependencies installed by the action, so it can build the application and send a ready-to-run release: the server then needs no package manager, no dev dependencies and no build memory. Set [`build.location`](./build#build-locations) to `local` in the recipes that support it:
 
 ```ts
 import { defineConfig, set } from '@catapultjs/deploy'

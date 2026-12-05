@@ -11,7 +11,7 @@ Where should an application be built before it runs on a server? Until now, Cata
 
 Both answers have a cost. Building on the server needs the package manager, the dev dependencies and enough memory for the build, on a machine that should mostly serve traffic. Building locally avoids that, but your machine is rarely the server: `node_modules` installed on macOS, or on another architecture, contain native modules that will not load on Linux. The classic symptom is a Next.js app whose image route returns a 500 because `sharp` was built for Darwin.
 
-The `nextjs` and `adonisjs` recipes now take the shared [`build.location` option](/guide/container-builds#build-locations).
+The `nextjs` and `adonisjs` recipes now take the shared [`build.location` option](/guide/build#build-locations).
 
 ## Three locations
 
@@ -71,7 +71,7 @@ This is a change from `adonisjs_local`, which installed the production dependenc
 
 ## Custom tasks in the build container
 
-With `build.location: 'container'`, attach custom tasks before or after `deploy:build`. Use `container(command)` in a TypeScript task or a `container` step in JSON to generate files before the build or package the output before Catapult uploads it. See the [Container builds guide](/guide/container-builds#custom-tasks-in-the-build-container) for a JSON example.
+With `build.location: 'container'`, attach custom tasks before or after `deploy:build`. Use `container(command)` in a TypeScript task or a `container` step in JSON to generate files before the build or package the output before Catapult uploads it. See the [Container builds guide](/guide/build#custom-tasks-in-the-build-container) for a JSON example.
 
 ## Checking the Node.js version first
 

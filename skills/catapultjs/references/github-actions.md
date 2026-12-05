@@ -49,7 +49,7 @@ Add `actions/setup-node` (or pnpm/bun setup) before the action when the project 
 
 ## Build on the runner
 
-See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared options.
+See [Build configuration](https://catapultjs.com/guide/build) for the shared options.
 
 The action installs the project dependencies on the runner, so prefer `build: { location: 'local' }` for `nextjs`, `adonisjs`, `laravel_go` (and `laravel_rust` when the runner matches the server architecture): the release arrives ready to run, the server needs no package manager. Pick a runner of the server architecture (`ubuntu-latest` is x64, `ubuntu-24.04-arm` is arm64) so native modules match. Otherwise, or for native modules compiled against a newer glibc than the server, use `container` (Docker is on the runners; another architecture runs under emulation).
 

@@ -41,7 +41,7 @@ Run `npm install` in this directory to install Catapult and generate the `packag
 
 ### TypeScript configurations by build location
 
-See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared options.
+See [Build configuration](https://catapultjs.com/guide/build) for the shared options.
 
 | File | Build location |
 | --- | --- |
@@ -49,7 +49,7 @@ See [Build configuration](https://catapultjs.com/guide/container-builds) for the
 | [`deploy.config.local.ts`](./deploy.config.local.ts) | On your workstation or CI runner, with a static binary |
 | [`deploy.config.container.ts`](./deploy.config.container.ts) | In a local Docker or Podman build container |
 
-All three configurations run the application with the systemd units in `deploy/`. Replace the placeholder SSH target and adapt the unit files if you change the deployment path or service user. The local configuration targets Linux x64 and uses `musl-gcc` for native crates. Set up the [Rust musl target and C toolchain](https://catapultjs.com/guide/container-builds#rust-musl-setup) first. For ARM64, configure the corresponding musl toolchain.
+All three configurations run the application with the systemd units in `deploy/`. Replace the placeholder SSH target and adapt the unit files if you change the deployment path or service user. The local configuration targets Linux x64 and uses `musl-gcc` for native crates. Set up the [Rust musl target and C toolchain](https://catapultjs.com/guide/build#rust-musl-setup) first. For ARM64, configure the corresponding musl toolchain.
 
 Use the same file for setup and deploy. Create `shared/.env` on the server after setup with `APP_ENV=production`, `APP_KEY`, `APP_URL`, `DATABASE_URL`, `DB_CONNECTION` and `SERVER_PORT=8000`. The remote configuration builds on the server:
 

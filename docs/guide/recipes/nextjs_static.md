@@ -4,6 +4,10 @@ description: Build and deploy a static Next.js export with the Catapult nextjs_s
 
 # `recipes/nextjs_static`
 
+::: warning Deprecated
+Use [`recipes/nextjs`](./nextjs#static-sites) with `build: { location: 'local', static: true }`. Existing configurations using `nextjs_static` still work.
+:::
+
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/nextjs_static.ts)
 
 ```typescript
@@ -18,15 +22,15 @@ See the [example static Next.js project](https://github.com/catapultjs/deploy/tr
 
 **Tasks**
 
-| Task           | Inserted             | Description                               |
-| -------------- | -------------------- | ----------------------------------------- |
-| `deploy:build` | before `deploy:lock` | Runs `next build` on the local machine    |
+| Task           | Inserted             | Description                            |
+| -------------- | -------------------- | -------------------------------------- |
+| `deploy:build` | before `deploy:lock` | Runs `next build` on the local machine |
 
 **Configuration**
 
-| Key           | Type     | Default    | Description                                  |
-| ------------- | -------- | ---------- | -------------------------------------------- |
-| `source_path` | `string` | `'./out/.'` | Local static export directory to transfer    |
+| Key           | Type     | Default     | Description                               |
+| ------------- | -------- | ----------- | ----------------------------------------- |
+| `source_path` | `string` | `'./out/.'` | Local static export directory to transfer |
 
 ```typescript
 import '@catapultjs/deploy/recipes/nextjs_static'

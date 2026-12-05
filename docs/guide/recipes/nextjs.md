@@ -71,7 +71,7 @@ module.exports = {
 
 ## Build location
 
-See [Build configuration](../container-builds) for the shared options and [container setup](../container-builds#container-builds).
+See [Build configuration](../build) for the shared options and [container setup](../build#container-builds).
 
 | Location           | Build                                                                                  | Server needs                    |
 | ------------------ | -------------------------------------------------------------------------------------- | ------------------------------- |
@@ -99,7 +99,7 @@ Before building, in every location, Catapult checks the Node.js version of the s
 
 ### Custom tasks in the build container
 
-With `build.location: 'container'`, `nextjs:prepare` opens the build container and installs dependencies. See [Custom tasks in the build container](../container-builds#custom-tasks-in-the-build-container) for hooks and a JSON example.
+With `build.location: 'container'`, `nextjs:prepare` opens the build container and installs dependencies. See [Custom tasks in the build container](../build#custom-tasks-in-the-build-container) for hooks and a JSON example.
 
 If you replace the pipeline completely, keep `nextjs:prepare` before the build tasks and `deploy:update_code` after them. You can place `deploy:prepare_build` explicitly to choose when the container starts.
 
@@ -109,4 +109,14 @@ See Next.js' [`output: 'standalone'` documentation](https://nextjs.org/docs/page
 
 ### Building for another CPU architecture
 
-See [Building for another CPU architecture](../container-builds#building-for-another-cpu-architecture) for emulation setup and a preflight command.
+See [Building for another CPU architecture](../build#building-for-another-cpu-architecture) for emulation setup and a preflight command.
+
+## Static sites
+
+```typescript
+set('build', { location: 'local', static: true })
+```
+
+Catapult runs `next build` with `output: 'export'` in the Next.js configuration on the build machine and publishes the contents of `out/`. Install project dependencies on the build machine. The server serves the generated files through a web server. The default pipeline skips server dependency installation and shared-path linking for static sites.
+
+See [Static site exports](../build#static-site-exports) for the shared options and migration from `nextjs_static`.

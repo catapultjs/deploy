@@ -61,4 +61,12 @@ Run the static generation task manually:
 npx cata task nuxt:generate
 ```
 
-For static Nuxt sites generated locally, use [`recipes/nuxt_static`](./nuxt_static).
+## Static sites
+
+```typescript
+set('build', { location: 'local', static: true })
+```
+
+Catapult runs `nuxt generate` on the build machine and publishes the contents of `.output/public/`. Install project dependencies on the build machine. The server serves the generated files through a web server. The default pipeline skips server dependency installation and shared-path linking for static sites.
+
+See [Static site exports](../build#static-site-exports) for the shared options and migration from `nuxt_static`.

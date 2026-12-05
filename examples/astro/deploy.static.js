@@ -1,8 +1,8 @@
 import { defineConfig, set } from '@catapultjs/deploy'
-import '@catapultjs/deploy/recipes/astro_static'
+import '@catapultjs/deploy/recipes/astro'
 // import '@catapultjs/deploy/recipes/rsync'
 
-// set('source_path', './dist/.')
+set('build', { location: 'local', static: true })
 
 export default defineConfig({
   keepReleases: 2,

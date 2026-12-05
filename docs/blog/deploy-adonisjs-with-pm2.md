@@ -125,4 +125,4 @@ npx cata rollback --interactive
 
 - Add a [GitHub Actions workflow](/guide/ci-cd) to trigger deploys on push to `main`
 - Use `cata status` to inspect the active release and PM2 version across hosts
-- Set [`build.location` to `local`](/guide/container-builds#local-builds) to build the app and install its production dependencies before uploading
+- Set [`build.location` to `local`](/guide/build#local-builds) to build the app and install its production dependencies before uploading

@@ -11,7 +11,7 @@ description: Build Laravel Go and Laravel Rust on the server, locally, or in a c
 
 ## Choose where to build
 
-Both recipes use the same [build configuration](/guide/container-builds). Omit `build` to compile on the server. Select `local` for a workstation or CI runner with the required toolchain, or `container` to compile in a local builder image for the server platform. The deployed application runs directly on the server.
+Both recipes use the same [build configuration](/guide/build). Omit `build` to compile on the server. Select `local` for a workstation or CI runner with the required toolchain, or `container` to compile in a local builder image for the server platform. The deployed application runs directly on the server.
 
 | `build.location`   | What Catapult delivers                                      |
 | ------------------ | ----------------------------------------------------------- |
@@ -19,11 +19,11 @@ Both recipes use the same [build configuration](/guide/container-builds). Omit `
 | `local`            | The executable built on your workstation or CI runner.      |
 | `container`        | The executable built in a local Docker or Podman container. |
 
-For a remote build, `hosts[].bin` can point Catapult to a specific `go`, `cargo` or package manager executable on that host. [Remote builds](/guide/container-builds#remote-builds)
+For a remote build, `hosts[].bin` can point Catapult to a specific `go`, `cargo` or package manager executable on that host. [Remote builds](/guide/build#remote-builds)
 
 ## Build a static executable
 
-Set `build.static: true` in any of the three modes. Go builds with `CGO_ENABLED=0`. Rust uses the musl target for Linux x64 or ARM64. Install the Rust target and any required musl C toolchain where Cargo runs, including in the builder image for a container build. Catapult checks the executable’s architecture and rejects a binary with a dynamic loader before publication. [Static linking and musl setup](/guide/container-builds#static-linking)
+Set `build.static: true` in any of the three modes. Go builds with `CGO_ENABLED=0`. Rust uses the musl target for Linux x64 or ARM64. Install the Rust target and any required musl C toolchain where Cargo runs, including in the builder image for a container build. Catapult checks the executable’s architecture and rejects a binary with a dynamic loader before publication. [Static linking and musl setup](/guide/build#static-linking)
 
 ## What gets deployed
 
@@ -82,7 +82,7 @@ WantedBy=multi-user.target
 
 The worker unit runs `/srv/myapp/current/server queue:work`. Adapt the host and paths, run `npx cata deploy:setup`, create `shared/.env` with the production settings, then run `npx cata deploy`. On rollback, Catapult switches `current` to the previous release and restarts the units.
 
-For Laravel Rust, load `recipes/laravel_rust` and prepare the musl toolchain for the same static build. `laravel_rust_bin` selects which Cargo executable to deliver, and `build.binary` controls its name in the release. [Executable names](/guide/container-builds#executable-name)
+For Laravel Rust, load `recipes/laravel_rust` and prepare the musl toolchain for the same static build. `laravel_rust_bin` selects which Cargo executable to deliver, and `build.binary` controls its name in the release. [Executable names](/guide/build#executable-name)
 
 ## Complete examples
 

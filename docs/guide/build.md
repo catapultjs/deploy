@@ -4,7 +4,7 @@ description: Configure where Catapult builds a release and choose the builder, e
 
 # Build configuration
 
-The `build` setting controls where Catapult compiles the application and how it prepares the release. It is supported by [AdonisJS](./recipes/adonisjs#build-location), [Next.js](./recipes/nextjs#build-location), [Laravel Go](./recipes/laravel_go#build-locations) and [Laravel Rust](./recipes/laravel_rust#build-locations). Omitting `build` uses the recipe's default server build.
+The `build` setting controls where Catapult builds a release and which artifact it publishes. Use it for Node.js servers, static sites, and Laravel executables.
 
 ## Build locations
 
@@ -13,6 +13,19 @@ The `build` setting controls where Catapult compiles the application and how it 
 | `remote` (default) | On each server, in the new release                                      | Source code                  |
 | `local`            | On the workstation or CI runner running Catapult                        | The local build artifact     |
 | `container`        | In a container on the workstation or CI runner, for the server platform | The container-built artifact |
+
+### Support by recipe
+
+| Recipe                                                 | Remote (default)   | Local                                                      | Container          |
+| ------------------------------------------------------ | ------------------ | ---------------------------------------------------------- | ------------------ |
+| [AdonisJS](./recipes/adonisjs#build-location)          | Server application | Server application                                         | Server application |
+| [Next.js](./recipes/nextjs#build-location)             | Server application | Standalone server or [static export](#static-site-exports) | Standalone server  |
+| [Astro](./recipes/astro#static-sites)                  | Server application | [Static site](#static-site-exports)                        | —                  |
+| [Nuxt](./recipes/nuxt#static-sites)                    | Server application | [Static site](#static-site-exports)                        | —                  |
+| [Laravel Go](./recipes/laravel_go#build-locations)     | Linux executable   | Linux executable                                           | Linux executable   |
+| [Laravel Rust](./recipes/laravel_rust#build-locations) | Linux executable   | Linux executable                                           | Linux executable   |
+
+Omitting `build` uses the recipe's default remote build. For Astro and Nuxt, the local mode requires `static: true`.
 
 ### Remote builds
 
@@ -53,18 +66,18 @@ set('build', { location: 'container' })
 
 Set these options in one `build` object. In a JSON deployment config, put it under `store.build`.
 
-| Option     | Applies to                         | Default                                           | Description                                                                                               |
-| ---------- | ---------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `location` | All supported recipes              | `remote`                                          | Selects `remote`, `local` or `container`.                                                                 |
-| `env`      | All locations                      | No additional variables                           | Passes a map of string values to build commands.                                                          |
-| `image`    | `container`                        | Recipe builder image                              | Overrides the container image used for compilation.                                                       |
-| `engine`   | `container`                        | Automatic detection                               | Selects `docker` or `podman` on the build machine.                                                        |
-| `binary`   | Laravel Go and Rust, all locations | `app` for Go, selected Cargo binary name for Rust | Sets the executable file name in the release.                                                             |
-| `static`   | Laravel Go and Rust, all locations | Recipe-specific linking settings                  | Selects static or conventional linking. With `true`, Catapult verifies the executable before publication. |
+| Option     | Applies to                                                                | Default                                           | Description                                                                                                              |
+| ---------- | ------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `location` | All supported recipes                                                     | `remote`                                          | Selects `remote`, `local` or `container`.                                                                                |
+| `env`      | All locations                                                             | No additional variables                           | Passes a map of string values to build commands.                                                                         |
+| `image`    | `container`                                                               | Recipe builder image                              | Overrides the container image used for compilation.                                                                      |
+| `engine`   | `container`                                                               | Automatic detection                               | Selects `docker` or `podman` on the build machine.                                                                       |
+| `binary`   | Laravel Go and Rust, all locations                                        | `app` for Go, selected Cargo binary name for Rust | Sets the executable file name in the release.                                                                            |
+| `static`   | Laravel Go and Rust in all locations. Astro, Next.js and Nuxt in `local`. | Recipe-specific linking settings                  | Selects a [static executable](#static-linking) or a [static site export](#static-site-exports), depending on the recipe. |
 
 ### Build environment
 
-Use `build.env` for build-time settings such as `NODE_OPTIONS`, `GOFLAGS` or `CARGO_BUILD_JOBS`. Values must be strings. For example, set `NODE_OPTIONS` to `--max-old-space-size=1024` to cap the Node.js heap during a build. AdonisJS passes them to builds and dependency installation. Next.js passes them to builds in all modes and to dependency installation in the remote and container modes. Laravel recipes pass them to the Go or Rust compiler command. The separate Laravel frontend assets task uses its own process environment.
+Use `build.env` for build-time settings such as `NODE_OPTIONS`, `GOFLAGS` or `CARGO_BUILD_JOBS`. Values must be strings. For example, set `NODE_OPTIONS` to `--max-old-space-size=1024` to cap the Node.js heap during a build. AdonisJS passes them to builds and dependency installation. Next.js passes them to builds in all modes and to dependency installation in the remote and container modes. Astro and Nuxt forward them to local static builds. Laravel recipes pass them to the Go or Rust compiler command. The separate Laravel frontend assets task uses its own process environment.
 
 ::: code-group
 
@@ -154,6 +167,24 @@ set('build', {
 ```
 
 For ARM64, use `aarch64-unknown-linux-musl` and configure the ARM64 compiler through `CC_aarch64_unknown_linux_musl`. Configure Cargo's linker separately if your toolchain requires it. A dynamic build selected with `laravel_rust_musl` requires a compatible musl loader and libraries on the server.
+
+### Static site exports
+
+Use the main Astro, Next.js or Nuxt recipe with `build.static: true` and `build.location: 'local'`.
+
+```typescript
+import '@catapultjs/deploy/recipes/nextjs'
+
+set('build', { location: 'local', static: true })
+```
+
+| Recipe                                   | Build command                        | Output directory  |
+| ---------------------------------------- | ------------------------------------ | ----------------- |
+| [Astro](./recipes/astro#static-sites)    | `astro build` with static output     | `dist/`           |
+| [Next.js](./recipes/nextjs#static-sites) | `next build` with `output: 'export'` | `out/`            |
+| [Nuxt](./recipes/nuxt#static-sites)      | `nuxt generate`                      | `.output/public/` |
+
+Catapult publishes the contents of the generated directory at the root of the release. Serve that directory with a web server. Existing `astro_static`, `nextjs_static` and `nuxt_static` configurations remain supported as deprecated recipes.
 
 ## Custom tasks in the build container
 

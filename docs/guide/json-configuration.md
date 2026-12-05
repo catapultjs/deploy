@@ -65,7 +65,7 @@ The JSON format accepts this closed list of recipes:
 - `adonisjs`
 - `adonisjs_local` (deprecated, use `adonisjs` with `build.location` set to `local`)
 - `astro`
-- `astro_static`
+- `astro_static` (deprecated, use `astro` with [local static exports](./build#static-site-exports))
 - `caddy`
 - `compose`
 - `container`
@@ -75,9 +75,9 @@ The JSON format accepts this closed list of recipes:
 - `laravel_rust`
 - `nestjs`
 - `nextjs`
-- `nextjs_static`
+- `nextjs_static` (deprecated, use `nextjs` with [local static exports](./build#static-site-exports))
 - `nuxt`
-- `nuxt_static`
+- `nuxt_static` (deprecated, use `nuxt` with [local static exports](./build#static-site-exports))
 - `pm2`
 - `quadlet`
 - `redis`
@@ -128,7 +128,7 @@ Function-valued lifecycle hooks are intentionally excluded from JSON. Static per
 }
 ```
 
-See [Build configuration](./container-builds#configure-the-build) for `store.build` and the [recipe guides](/guide/recipes/) for recipe-specific keys. Unknown keys are rejected; use a TypeScript or JavaScript config for custom recipes with their own store contract.
+See [Build configuration](./build#configure-the-build) for `store.build` and the [recipe guides](/guide/recipes/) for recipe-specific keys. Unknown keys are rejected; use a TypeScript or JavaScript config for custom recipes with their own store contract.
 
 ## Custom tasks
 
@@ -162,7 +162,7 @@ Task steps run in their declared order:
 | `{ "cd": "path" }`                                    | Remote host     | Changes directory for consecutive remote commands. |
 | `{ "run": "command" }`                                | Remote host     | Runs a shell command over SSH.                     |
 | `{ "local": { "command": "...", "cwd": "..." } }`     | Local machine   | Runs a local shell command; `cwd` is optional.     |
-| `{ "container": { "command": "...", "cwd": "..." } }` | Build container | Runs in the active [build container](./container-builds#custom-tasks-in-the-build-container). `cwd` is optional. |
+| `{ "container": { "command": "...", "cwd": "..." } }` | Build container | Runs in the active [build container](./build#custom-tasks-in-the-build-container). `cwd` is optional. |
 | `{ "upload": { "local": "...", "remote": "..." } }`   | Local to remote | Uploads a file with SCP, a directory with tar.     |
 | `{ "download": { "remote": "...", "local": "..." } }` | Remote to local | Downloads a file or directory with SCP.            |
 

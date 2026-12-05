@@ -47,7 +47,7 @@ import '@catapultjs/deploy/recipes/adonisjs'
 
 ## Build location
 
-See [Build configuration](../container-builds) for the shared options and [container setup](../container-builds#container-builds).
+See [Build configuration](../build) for the shared options and [container setup](../build#container-builds).
 
 | Location           | Build                                                          | Production dependencies    | Server needs                    |
 | ------------------ | -------------------------------------------------------------- | -------------------------- | ------------------------------- |
@@ -63,9 +63,9 @@ With `local` and `container`, Catapult builds before the upload, copies `package
 
 **`local`** installs the production dependencies in `build/` on this machine, then uploads `source_path` (`<adonisjs_path>/build/.` by default): the server no longer runs the package manager. Native modules are then built for this machine: from macOS, or for a server of another architecture, use `container`. In CI on a Linux x64 runner, `local` suits Linux x64 servers (see [CI/CD](/guide/ci-cd#build-in-ci)).
 
-**`container`** builds and installs production dependencies in `build/` for the server platform. See [builder images](../container-builds#container-image-and-engine) for the default image.
+**`container`** builds and installs production dependencies in `build/` for the server platform. See [builder images](../build#container-image-and-engine) for the default image.
 
-With `build.location: 'container'`, `adonisjs:prepare` opens the build container and installs dependencies. Attach [`container()` tasks](../container-builds#custom-tasks-in-the-build-container) before `deploy:build` to generate files or after it to check or modify `build/`. The recipe uploads the result after those tasks and skips the default `deploy:install` step, since the artifact already includes production dependencies.
+With `build.location: 'container'`, `adonisjs:prepare` opens the build container and installs dependencies. Attach [`container()` tasks](../build#custom-tasks-in-the-build-container) before `deploy:build` to generate files or after it to check or modify `build/`. The recipe uploads the result after those tasks and skips the default `deploy:install` step, since the artifact already includes production dependencies.
 
 AdonisJS 7 requires Node.js 24 or later on the server. With `remote`, `node ace` also runs TypeScript files with the type stripping of Node.js: install an official Node.js build, as Debian and Ubuntu packages are built without it (`node -p process.features.typescript` prints `false`).
 

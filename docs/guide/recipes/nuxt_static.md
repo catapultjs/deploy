@@ -4,6 +4,10 @@ description: Build a static Nuxt site locally with the Catapult nuxt_static reci
 
 # `recipes/nuxt_static`
 
+::: warning Deprecated
+Use [`recipes/nuxt`](./nuxt#static-sites) with `build: { location: 'local', static: true }`. Existing configurations using `nuxt_static` still work.
+:::
+
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/nuxt_static.ts)
 
 ```typescript
@@ -18,14 +22,14 @@ See the [example static Nuxt project](https://github.com/catapultjs/deploy/tree/
 
 **Tasks**
 
-| Task           | Inserted             | Description                            |
-| -------------- | -------------------- | -------------------------------------- |
-| `deploy:build` | before `deploy:lock` | Runs `nuxt generate` locally           |
+| Task           | Inserted             | Description                  |
+| -------------- | -------------------- | ---------------------------- |
+| `deploy:build` | before `deploy:lock` | Runs `nuxt generate` locally |
 
 **Configuration**
 
-| Key           | Type     | Default              | Description                                  |
-| ------------- | -------- | -------------------- | -------------------------------------------- |
+| Key           | Type     | Default                | Description                                  |
+| ------------- | -------- | ---------------------- | -------------------------------------------- |
 | `source_path` | `string` | `'./.output/public/.'` | Local generated output directory to transfer |
 
 ```typescript

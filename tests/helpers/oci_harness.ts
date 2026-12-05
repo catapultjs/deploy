@@ -436,6 +436,18 @@ if (args[0] === 'run' && args[1] === 'build') {
   fs.mkdirSync('public/build', { recursive: true })
   fs.writeFileSync('public/build/manifest.json', '{}')
 }
+if (process.env.FAKE_STATIC_SITE && args[0] === 'exec') {
+  const command = args.slice(2).join(' ')
+  const output = command.startsWith('astro build') ? 'dist'
+    : command === 'next build' ? 'out'
+    : command === 'nuxt generate' ? '.output/public'
+    : null
+  if (output) {
+    fs.mkdirSync(output, { recursive: true })
+    fs.writeFileSync(output + '/index.html', '<h1>static</h1>')
+    process.exit(0)
+  }
+}
 // next build: a standalone server with a native module built for this platform.
 if (args.includes('next') && args.includes('build')) {
   const platform = process.env.FAKE_ARCH || 'host'

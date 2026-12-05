@@ -82,7 +82,7 @@ SERVER_PORT=8000
 
 ## Build locations
 
-See [Build configuration](../container-builds) for the shared options. Add one of the following snippets to the quick start to select a location explicitly.
+See [Build configuration](../build) for the shared options. Add one of the following snippets to the quick start to select a location explicitly.
 
 | Location           | Where the binary is built                    | Server needs              |
 | ------------------ | -------------------------------------------- | ------------------------- |
@@ -104,7 +104,7 @@ set('build', { location: 'remote' })
 set('build', { location: 'local' })
 ```
 
-Catapult cross-compiles for Linux from your build machine, including macOS. Omit cgo for Go-only dependencies. If you enable cgo for a cross-build, configure its target C compiler via `build.env.CC`. See [Static linking](../container-builds#static-linking) for how `build.static` and `laravel_go_cgo` interact.
+Catapult cross-compiles for Linux from your build machine, including macOS. Omit cgo for Go-only dependencies. If you enable cgo for a cross-build, configure its target C compiler via `build.env.CC`. See [Static linking](../build#static-linking) for how `build.static` and `laravel_go_cgo` interact.
 
 Before delivery, Catapult checks that the built file is a Linux binary of the server architecture. A deployment targets one architecture: hosts of different architectures each get their own build.
 
@@ -116,7 +116,7 @@ Add `/.catapult` to your `.gitignore` for the staged local binary.
 set('build', { location: 'container' })
 ```
 
-Catapult builds in a local container for the server platform and uploads the binary. See [Container builds](../container-builds#container-builds) for setup and image options.
+Catapult builds in a local container for the server platform and uploads the binary. See [Container builds](../build#container-builds) for setup and image options.
 
 ## How it works
 
@@ -172,7 +172,7 @@ With Inertia SSR, make the `build` script of `package.json` also build the SSR b
 
 ## Binary name
 
-The executable defaults to `app`. See [Executable name](../container-builds#executable-name) to customize the name in the release.
+The executable defaults to `app`. See [Executable name](../build#executable-name) to customize the name in the release.
 
 ## Configuration
 

@@ -1,14 +1,16 @@
 /**
  * TYPE: local-build
  * DESCRIPTION:
- * This recipe builds a static Nuxt site locally then transfers the generated files to a remote server.
+ * Deprecated: use recipes/nuxt with build.location "local" and build.static true.
  */
-import { task, desc, set, before, local } from '../index.ts'
+import { task, desc, set, before, local, type TaskContext } from '../index.ts'
+import { warnStaticAlias } from './node/static.ts'
 
 set('source_path', './.output/public/.')
 
 desc('Builds the Nuxt application locally')
-task('deploy:build', async () => {
+task('deploy:build', async (ctx: TaskContext) => {
+  warnStaticAlias(ctx, 'nuxt')
   await local(`nuxt generate`)
 })
 

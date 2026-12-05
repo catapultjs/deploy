@@ -5,7 +5,7 @@ description: Deploy an AdonisJS application with a local build and artifact uplo
 # `recipes/adonisjs_local`
 
 ::: warning Deprecated
-`recipes/adonisjs_local` is deprecated and will be removed in a future version. Use [`recipes/adonisjs`](./adonisjs#build-location) with [`build: { location: 'local' }`](../container-builds#local-builds), which also installs the production dependencies locally so the server only needs Node.js, or `'container'` to build native modules for the server.
+`recipes/adonisjs_local` is deprecated and will be removed in a future version. Use [`recipes/adonisjs`](./adonisjs#build-location) with [`build: { location: 'local' }`](../build#local-builds), which also installs the production dependencies locally so the server only needs Node.js, or `'container'` to build native modules for the server.
 :::
 
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/adonisjs_local.ts)

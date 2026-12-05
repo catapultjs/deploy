@@ -4,6 +4,10 @@ description: Build a static Astro site locally with the Catapult astro_static re
 
 # `recipes/astro_static`
 
+::: warning Deprecated
+Use [`recipes/astro`](./astro#static-sites) with `build: { location: 'local', static: true }`. Existing configurations using `astro_static` still work.
+:::
+
 [View source on GitHub](https://github.com/catapultjs/deploy/blob/main/recipes/astro_static.ts)
 
 ```typescript
@@ -18,16 +22,16 @@ See the [example static Astro project](https://github.com/catapultjs/deploy/tree
 
 **Tasks**
 
-| Task           | Inserted             | Description                                             |
-| -------------- | -------------------- | ------------------------------------------------------- |
-| `deploy:build` | before `deploy:lock` | Runs `astro build --mode <astro_mode>` locally          |
+| Task           | Inserted             | Description                                    |
+| -------------- | -------------------- | ---------------------------------------------- |
+| `deploy:build` | before `deploy:lock` | Runs `astro build --mode <astro_mode>` locally |
 
 **Configuration**
 
-| Key           | Type                               | Default        | Description                                            |
-| ------------- | ---------------------------------- | -------------- | ------------------------------------------------------ |
-| `astro_mode`  | `string \| Record<string, string>` | `'production'` | Astro build mode. Can be set globally or per host      |
-| `source_path` | `string`                           | `'./dist/.'`   | Local build output directory to transfer               |
+| Key           | Type                               | Default        | Description                                       |
+| ------------- | ---------------------------------- | -------------- | ------------------------------------------------- |
+| `astro_mode`  | `string \| Record<string, string>` | `'production'` | Astro build mode. Can be set globally or per host |
+| `source_path` | `string`                           | `'./dist/.'`   | Local build output directory to transfer          |
 
 `astro_mode` is passed directly to `astro build --mode ...`. This controls which Astro environment files are loaded during the build.
 

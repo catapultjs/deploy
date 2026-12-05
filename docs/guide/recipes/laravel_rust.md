@@ -51,7 +51,7 @@ Commit `Cargo.lock` for builds with `--locked`. Run `npx cata deploy:setup`, cre
 
 ## Build locations
 
-See [Build configuration](../container-builds) for the shared options. Add one of the following snippets to the quick start to select a location explicitly.
+See [Build configuration](../build) for the shared options. Add one of the following snippets to the quick start to select a location explicitly.
 
 | Location           | Where the binary is built                    | Server needs                              |
 | ------------------ | -------------------------------------------- | ----------------------------------------- |
@@ -77,7 +77,7 @@ Catapult runs Cargo on your workstation or CI runner. For a GNU cross-build targ
 
 #### Build a static binary with musl
 
-Static Rust builds require the musl target and, for crates with C code, a musl C toolchain. See [Rust musl setup](../container-builds#rust-musl-setup) for the prerequisites and configuration.
+Static Rust builds require the musl target and, for crates with C code, a musl C toolchain. See [Rust musl setup](../build#rust-musl-setup) for the prerequisites and configuration.
 
 Add `/.catapult` to your `.gitignore` for the staged local binary.
 
@@ -87,7 +87,7 @@ Add `/.catapult` to your `.gitignore` for the staged local binary.
 set('build', { location: 'container' })
 ```
 
-Catapult builds in a local container for the server platform and uploads the binary. See [Container builds](../container-builds#container-builds) for setup and image options.
+Catapult builds in a local container for the server platform and uploads the binary. See [Container builds](../build#container-builds) for setup and image options.
 
 ## How it works
 
@@ -98,7 +98,7 @@ Catapult builds in a local container for the server platform and uploads the bin
 
 ## Binary name
 
-`laravel_rust_bin` selects the executable Cargo compiled. See [Executable name](../container-builds#executable-name) to customize the name in the release.
+`laravel_rust_bin` selects the executable Cargo compiled. See [Executable name](../build#executable-name) to customize the name in the release.
 
 ## Configuration
 

@@ -259,7 +259,7 @@ Must be called inside an `async` task callback.
 
 ### `container(command, options?)`
 
-Executes a shell command inside the active build container from an async task. Use it in a [build task](./container-builds#custom-tasks-in-the-build-container) with `build.location: 'container'`. Pending remote commands are flushed first.
+Executes a shell command inside the active build container from an async task. Use it in a [build task](./build#custom-tasks-in-the-build-container) with `build.location: 'container'`. Pending remote commands are flushed first.
 
 The command starts in the application directory, or at the project root for Laravel builds. Pass `{ cwd: 'path' }` to override it with a relative or absolute path inside the container.
 

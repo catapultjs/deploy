@@ -41,7 +41,7 @@ Run `npm install` in this directory to install Catapult and generate the `packag
 
 ### TypeScript configurations by build location
 
-See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared options.
+See [Build configuration](https://catapultjs.com/guide/build) for the shared options.
 
 | File | Build location |
 | --- | --- |

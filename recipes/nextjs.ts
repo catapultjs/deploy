@@ -18,6 +18,7 @@ import {
   before,
   inPipeline,
   alternateBefore,
+  omitByDefault,
   getPipeline,
   local,
   upload,
@@ -35,6 +36,7 @@ import {
   prepareNodeContainer,
 } from './node/container.ts'
 import { checkNodeRequirements } from './node/engines.ts'
+import { buildStaticSite, staticSiteBuild } from './node/static.ts'
 
 declare module '../src/types.ts' {
   interface TaskRegistry {
@@ -61,8 +63,11 @@ task('deploy:install', () => {
 })
 
 desc('Builds the Next.js app')
-task('deploy:build', () => {
+task('deploy:build', async (ctx: TaskContext) => {
   const nextjsPath = get<string>('nextjs_path')
+  if (staticSiteBuild()) {
+    return buildStaticSite(ctx, 'next build', nextjsPath, 'out')
+  }
   exportBuildEnv()
   cd(`{{release_path}}/${nextjsPath}`)
   run(`${pmExec('next')} build`)
@@ -243,6 +248,7 @@ export function useStandaloneTasks(): void {
 
 desc('Checks the server Node.js version and prepares the standalone build')
 task('nextjs:prepare', async (ctx: TaskContext) => {
+  if (staticSiteBuild()) return
   await checkNodeRequirements(ctx.host, ctx.logger, resolve(get<string>('nextjs_path', '')), [
     'next',
   ])
@@ -270,4 +276,11 @@ task('nextjs:prepare', async (ctx: TaskContext) => {
 before('deploy:lock', 'nextjs:prepare')
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
-alternateBefore('deploy:update_code', 'deploy:build', () => nativeBuild().location === 'container')
+alternateBefore(
+  'deploy:update_code',
+  'deploy:build',
+  () => staticSiteBuild() || nativeBuild().location === 'container'
+)
+omitByDefault('nextjs:prepare', staticSiteBuild)
+omitByDefault('deploy:install', staticSiteBuild)
+omitByDefault('deploy:shared', staticSiteBuild)

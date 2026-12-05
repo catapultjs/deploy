@@ -9,7 +9,7 @@ Recipes are importable modules that register tasks. Application recipes usually 
 | Recipe                                                                      | Description                                                       |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | [astro](./astro)                                                            | Astro remote build for server output                              |
-| [astro_static](./astro_static)                                              | Astro static site with local build                                |
+| [astro_static](./astro_static) <Badge type="info" text="deprecated" />                                              | Astro static site with local build                                |
 | [caddy](./caddy)                                                            | Validate, reload, and upload Caddy configuration                  |
 | [compose](./compose) <Badge type="warning" text="experimental" />           | Compose stack with Docker or Podman, image over SSH               |
 | [container](./container) <Badge type="warning" text="experimental" />       | Containers from one image with Docker or Podman, no Compose       |
@@ -24,9 +24,9 @@ Recipes are importable modules that register tasks. Application recipes usually 
 | [nestjs](./nestjs)                                                          | NestJS remote build using standard Node.js tasks                  |
 | [nextjs](./nextjs)                                                          | Next.js, built on the server, locally or in a container           |
 | [nextjs_local](./nextjs_local) <Badge type="info" text="deprecated" />      | Use `nextjs` with `build.location: local`                         |
-| [nextjs_static](./nextjs_static)                                            | Next.js static export with local build                            |
+| [nextjs_static](./nextjs_static) <Badge type="info" text="deprecated" />                                            | Next.js static export with local build                            |
 | [nuxt](./nuxt)                                                              | Nuxt build and static generation tasks                            |
-| [nuxt_static](./nuxt_static)                                                | Nuxt static site with local generation                            |
+| [nuxt_static](./nuxt_static) <Badge type="info" text="deprecated" />                                                | Nuxt static site with local generation                            |
 | [pm2](./pm2)                                                                | Process management with PM2                                       |
 | [redis](./redis)                                                            | Flush one, many, or all Redis databases                           |
 | [systemd](./systemd)                                                        | Restart, reload, inspect, and read logs for services              |
@@ -35,7 +35,7 @@ Recipes are importable modules that register tasks. Application recipes usually 
 
 ## Choosing a deployment approach
 
-See [Build configuration](../container-builds) for the shared options.
+See [Build configuration](../build) for the shared options.
 
 | Application / recipe                                                                                                   | Build location                                           | File transfer                                                                 | Runtime                                                |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |

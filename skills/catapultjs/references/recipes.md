@@ -11,16 +11,16 @@ Full docs: https://catapultjs.com/guide/recipes
 | `recipes/git` | Yes | Server can reach the repo; build runs on the server |
 | `recipes/rsync` | Yes | Local build, push artifacts via rsync |
 | `recipes/astro` | No (pair with `git` or `rsync`) | Astro, build on the server |
-| `recipes/astro_static` | Uses the core upload; `rsync` optional | Static Astro site, build locally |
+| `recipes/astro_static` | Uses the core upload; `rsync` optional | Deprecated: use `astro` with a local static build |
 | `recipes/vitepress` | Yes | VitePress site, build locally, upload dist |
 | `recipes/adonisjs_local` | Yes | Deprecated: `adonisjs` with `build.location: local` |
 | `recipes/adonisjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | AdonisJS, built on the server, locally or in a container (`build.location`) |
 | `recipes/nestjs` | No (pair with `git` or `rsync`) | NestJS, build on the server |
 | `recipes/nextjs` | `remote`: no (pair with `git` or `rsync`); `local`/`container`: yes | Next.js, built on the server, or standalone built locally or in a container (`build.location`) |
 | `recipes/nextjs_local` | Yes | Deprecated: `nextjs` with `build.location: local` |
-| `recipes/nextjs_static` | Uses the core upload; `rsync` optional | Static Next.js export, build locally |
+| `recipes/nextjs_static` | Uses the core upload; `rsync` optional | Deprecated: use `nextjs` with a local static build |
 | `recipes/nuxt` | No (pair with `git` or `rsync`) | Nuxt, build on the server |
-| `recipes/nuxt_static` | Uses the core upload; `rsync` optional | Static Nuxt site, generate locally |
+| `recipes/nuxt_static` | Uses the core upload; `rsync` optional | Deprecated: use `nuxt` with a local static build |
 | `recipes/directus` | No (pair with `git` or `rsync`) | Directus, migrations and schema snapshots |
 | `recipes/caddy` | No | Caddy validation, reload, and config upload |
 | `recipes/pm2` | No | Process management (add to any stack) |
@@ -85,6 +85,8 @@ import '@catapultjs/deploy/recipes/rsync'
 import '@catapultjs/deploy/recipes/astro'
 ```
 
+For a static site, use `build: { location: 'local', static: true }`. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
+
 Remote build. Does not override `deploy:update_code` — pair with `git` or `rsync`.
 
 | Task | Inserted | Description |
@@ -119,6 +121,8 @@ export default defineConfig({
 ---
 
 ## `recipes/astro_static`
+
+Deprecated. Use `recipes/astro` with `build: { location: 'local', static: true }`. Existing configs still work. See the [static site export guide](https://catapultjs.com/guide/build#static-site-exports).
 
 ```typescript
 import '@catapultjs/deploy/recipes/astro_static'
@@ -340,6 +344,8 @@ Upstream hosting docs: https://tanstack.com/start/latest/docs/framework/react/gu
 import '@catapultjs/deploy/recipes/nuxt'
 ```
 
+For a static site, use `build: { location: 'local', static: true }`. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
+
 Remote build. Does not override `deploy:update_code` — pair with `git` or `rsync`.
 
 | Task | Inserted | Description |
@@ -368,11 +374,13 @@ PM2 entry:
 }
 ```
 
-For static Nuxt sites generated locally, use `recipes/nuxt_static`.
+For static Nuxt sites, use this recipe with `build: { location: 'local', static: true }`.
 
 ---
 
 ## `recipes/nuxt_static`
+
+Deprecated. Use `recipes/nuxt` with `build: { location: 'local', static: true }`. Existing configs still work. See the [static site export guide](https://catapultjs.com/guide/build#static-site-exports).
 
 ```typescript
 import '@catapultjs/deploy/recipes/nuxt_static'
@@ -408,6 +416,8 @@ import '@catapultjs/deploy/recipes/rsync'
 ```typescript
 import '@catapultjs/deploy/recipes/nextjs'
 ```
+
+For a static site, use `build: { location: 'local', static: true }`. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
 
 `build.location`: `remote` (default) builds on the server and does not override `deploy:update_code` — pair with `git` or `rsync`. `local` builds the standalone server before `deploy:lock` and uploads it (traced `node_modules` from this machine: native modules such as sharp break across platforms). `container` builds in `node:<server major>-bookworm` for the server platform: native modules match; project `node_modules`/`.next` untouched. With `local`/`container`: release root = standalone output (PM2 `script: 'server.js'`), no install/build on the server, `nextjs_server_path` applies.
 
@@ -487,6 +497,8 @@ compatible with the server. The app's static assets are read from `.next/static`
 ---
 
 ## `recipes/nextjs_static`
+
+Deprecated. Use `recipes/nextjs` with `build: { location: 'local', static: true }`. Existing configs still work. See the [static site export guide](https://catapultjs.com/guide/build#static-site-exports).
 
 ```typescript
 import '@catapultjs/deploy/recipes/nextjs_static'
@@ -789,7 +801,7 @@ Manual tasks: `quadlet:start`, `quadlet:stop`, `quadlet:restart`, `quadlet:unins
 import '@catapultjs/deploy/recipes/laravel_go'
 ```
 
-Experimental: options and behavior may change in a minor release (Laravel Go is in beta). Deploys a Laravel Go binary (views and migrations embedded). Owns its pipeline; do not combine with an application recipe. Omit `build` for the default remote build. Set `build.static: true` in any build location to require a static binary. Catapult cross-compiles with `CGO_ENABLED=0 GOOS=linux GOARCH=<server>` from the workstation or CI, including macOS. With `build.static: false`, Go builds with cgo. When the option is omitted, local builds use `laravel_go_cgo` (default `false`) and other builds keep the Go environment defaults. Cross-building with cgo requires the target C toolchain. Catapult checks the ELF architecture and delivers the binary and any available `public/` or `bootstrap/ssr/` directories. Add `/.catapult` to `.gitignore` for the staged local binary. Assets build once locally. `remote` remains the recipe default and builds from delivered source with Go and Node.js on the server. See [Build configuration](https://catapultjs.com/guide/container-builds) for shared options. `laravel:check` requires `shared/.env` with `APP_KEY`. Migrations: `./<binary> migrate --force` in the new release before publication by default on each host. Remove `laravel:migrate` to skip migrations or `laravel:assets` to skip frontend builds. Use a custom task to target a single migration host. Defaults `shared_files: ['.env']`, `shared_dirs: ['storage']`. No process manager imposed: add `recipes/systemd`, `systemd_unit_files` + `before('deploy:publish', 'systemd:install')` and `after('deploy:publish', 'systemd:restart')` (units with `WorkingDirectory=<deployPath>/current`, `ExecStart=.../current/app` and `app queue:work`); scheduler via cron `./app schedule:run`. Small servers: `build.env: { GOFLAGS: '-p=1' }`. See `examples/laravel-go/deploy.config.<location>.ts` for each build location, or `deploy.config.example.json` in the same directory for a minimal remote build. Full guide: https://catapultjs.com/guide/recipes/laravel_go
+Experimental: options and behavior may change in a minor release (Laravel Go is in beta). Deploys a Laravel Go binary (views and migrations embedded). Owns its pipeline; do not combine with an application recipe. Omit `build` for the default remote build. Set `build.static: true` in any build location to require a static binary. Catapult cross-compiles with `CGO_ENABLED=0 GOOS=linux GOARCH=<server>` from the workstation or CI, including macOS. With `build.static: false`, Go builds with cgo. When the option is omitted, local builds use `laravel_go_cgo` (default `false`) and other builds keep the Go environment defaults. Cross-building with cgo requires the target C toolchain. Catapult checks the ELF architecture and delivers the binary and any available `public/` or `bootstrap/ssr/` directories. Add `/.catapult` to `.gitignore` for the staged local binary. Assets build once locally. `remote` remains the recipe default and builds from delivered source with Go and Node.js on the server. See [Build configuration](https://catapultjs.com/guide/build) for shared options. `laravel:check` requires `shared/.env` with `APP_KEY`. Migrations: `./<binary> migrate --force` in the new release before publication by default on each host. Remove `laravel:migrate` to skip migrations or `laravel:assets` to skip frontend builds. Use a custom task to target a single migration host. Defaults `shared_files: ['.env']`, `shared_dirs: ['storage']`. No process manager imposed: add `recipes/systemd`, `systemd_unit_files` + `before('deploy:publish', 'systemd:install')` and `after('deploy:publish', 'systemd:restart')` (units with `WorkingDirectory=<deployPath>/current`, `ExecStart=.../current/app` and `app queue:work`); scheduler via cron `./app schedule:run`. Small servers: `build.env: { GOFLAGS: '-p=1' }`. See `examples/laravel-go/deploy.config.<location>.ts` for each build location, or `deploy.config.example.json` in the same directory for a minimal remote build. Full guide: https://catapultjs.com/guide/recipes/laravel_go
 
 Use `build.binary` to name the executable in the release in any build location. The default is `app`. Catapult uses that name for migrations. Match it in the process manager command.
 
@@ -805,13 +817,13 @@ Use `build.binary` to name the executable in the release in any build location. 
 import '@catapultjs/deploy/recipes/laravel_rust'
 ```
 
-Experimental (Laravel Rust is in beta). Same pipeline and keys as `laravel_go`. Cargo binary selected from `Cargo.toml` (`[[bin]]`, else package) or `laravel_rust_bin`; `cargo build --release --locked` (commit `Cargo.lock`). Delivers the binary and any available `public/`, `resources/views/` or `bootstrap/ssr/` directories. Remove `laravel:assets` for an API without a frontend. Omit `build` for the default remote build. Set `build.static: true` in any build location to require a static binary. Catapult builds natively on matching Linux platforms or selects Cargo's GNU target for a glibc x64/ARM64 server. Install the Rust target and configure its linker and C toolchain with a compatible glibc. Catapult reads the cross-built binary from `target/<triple>/release/` or the corresponding path under `CARGO_TARGET_DIR` and checks its ELF architecture. `remote` remains the recipe default and needs Rust, a C compiler and Node.js on the server. Use `build.env: { CARGO_BUILD_JOBS: '1' }` to limit Cargo parallelism. See [Build configuration](https://catapultjs.com/guide/container-builds) for shared options. No `queue:restart`: restart worker units. `.env` also sets `DB_CONNECTION`. See `examples/laravel-rust/deploy.config.<location>.ts` for each build location, or `deploy.config.example.json` in the same directory for a minimal remote build. Full guide: https://catapultjs.com/guide/recipes/laravel_rust
+Experimental (Laravel Rust is in beta). Same pipeline and keys as `laravel_go`. Cargo binary selected from `Cargo.toml` (`[[bin]]`, else package) or `laravel_rust_bin`; `cargo build --release --locked` (commit `Cargo.lock`). Delivers the binary and any available `public/`, `resources/views/` or `bootstrap/ssr/` directories. Remove `laravel:assets` for an API without a frontend. Omit `build` for the default remote build. Set `build.static: true` in any build location to require a static binary. Catapult builds natively on matching Linux platforms or selects Cargo's GNU target for a glibc x64/ARM64 server. Install the Rust target and configure its linker and C toolchain with a compatible glibc. Catapult reads the cross-built binary from `target/<triple>/release/` or the corresponding path under `CARGO_TARGET_DIR` and checks its ELF architecture. `remote` remains the recipe default and needs Rust, a C compiler and Node.js on the server. Use `build.env: { CARGO_BUILD_JOBS: '1' }` to limit Cargo parallelism. See [Build configuration](https://catapultjs.com/guide/build) for shared options. No `queue:restart`: restart worker units. `.env` also sets `DB_CONNECTION`. See `examples/laravel-rust/deploy.config.<location>.ts` for each build location, or `deploy.config.example.json` in the same directory for a minimal remote build. Full guide: https://catapultjs.com/guide/recipes/laravel_rust
 
 Use `build.binary` to name the executable in the release in any build location. The default is the selected Cargo binary name. `laravel_rust_bin` selects the Cargo output and `build.binary` names the deployed file. Catapult uses that name for migrations. Match it in the process manager command.
 
 ### Static builds with musl
 
-Use `build.static: true` to require a static executable. Install the musl target and C toolchain where Cargo runs, including inside the builder image for container builds. If the option is omitted, `laravel_rust_musl` controls musl target selection for local builds. See [Rust musl setup](https://catapultjs.com/guide/container-builds#rust-musl-setup) for toolchain prerequisites and the config example.
+Use `build.static: true` to require a static executable. Install the musl target and C toolchain where Cargo runs, including inside the builder image for container builds. If the option is omitted, `laravel_rust_musl` controls musl target selection for local builds. See [Rust musl setup](https://catapultjs.com/guide/build#rust-musl-setup) for toolchain prerequisites and the config example.
 
 ---
 

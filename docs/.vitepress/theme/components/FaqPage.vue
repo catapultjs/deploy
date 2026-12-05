@@ -105,7 +105,7 @@ const items: FaqItem[] = [
       'Install Docker or Podman on the workstation or CI runner that runs the build. Catapult uploads the resulting release, and the application runs directly on the server.',
       'The container, compose, and quadlet recipes run the application in containers on the server and require a container engine there.',
     ],
-    links: [{ label: 'Container builds', href: '/guide/container-builds#container-builds' }],
+    links: [{ label: 'Container builds', href: '/guide/build#container-builds' }],
   },
   {
     question: 'How do I migrate from nextjs_local or adonisjs_local?',

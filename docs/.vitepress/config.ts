@@ -118,7 +118,7 @@ const config = defineConfig({
               ],
             },
             { text: 'Pipeline', link: '/guide/pipeline' },
-            { text: 'Build configuration', link: '/guide/container-builds' },
+            { text: 'Build configuration', link: '/guide/build' },
             { text: 'Hooks', link: '/guide/hooks' },
             { text: 'API Reference', link: '/guide/api' },
             {
@@ -126,8 +126,14 @@ const config = defineConfig({
               link: '/guide/recipes/',
               collapsed: false,
               items: [
-                { text: 'astro', link: '/guide/recipes/astro' },
-                { text: 'astro_static', link: '/guide/recipes/astro_static' },
+                {
+                  text: 'astro <span class="sidebar-badge update">Update</span>',
+                  link: '/guide/recipes/astro',
+                },
+                {
+                  text: 'astro_static <span class="sidebar-badge deprecated">deprecated</span>',
+                  link: '/guide/recipes/astro_static',
+                },
                 { text: 'caddy', link: '/guide/recipes/caddy' },
                 {
                   text: 'compose <span class="sidebar-badge">experimental</span>',
@@ -169,9 +175,18 @@ const config = defineConfig({
                   text: 'nextjs_local <span class="sidebar-badge deprecated">deprecated</span>',
                   link: '/guide/recipes/nextjs_local',
                 },
-                { text: 'nextjs_static', link: '/guide/recipes/nextjs_static' },
-                { text: 'nuxt', link: '/guide/recipes/nuxt' },
-                { text: 'nuxt_static', link: '/guide/recipes/nuxt_static' },
+                {
+                  text: 'nextjs_static <span class="sidebar-badge deprecated">deprecated</span>',
+                  link: '/guide/recipes/nextjs_static',
+                },
+                {
+                  text: 'nuxt <span class="sidebar-badge update">Update</span>',
+                  link: '/guide/recipes/nuxt',
+                },
+                {
+                  text: 'nuxt_static <span class="sidebar-badge deprecated">deprecated</span>',
+                  link: '/guide/recipes/nuxt_static',
+                },
                 { text: 'pm2', link: '/guide/recipes/pm2' },
                 { text: 'redis', link: '/guide/recipes/redis' },
                 { text: 'systemd', link: '/guide/recipes/systemd' },

@@ -1,6 +1,9 @@
-import { defineConfig } from '@catapultjs/deploy'
+import { defineConfig, set } from '@catapultjs/deploy'
 // import '@catapultjs/deploy/recipes/rsync'
-import '@catapultjs/deploy/recipes/nextjs_static'
+import '@catapultjs/deploy/recipes/nextjs'
+
+// Set output: 'export' in next.config.ts for this deployment.
+set('build', { location: 'local', static: true })
 
 export default defineConfig({
   keepReleases: 2,

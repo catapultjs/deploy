@@ -157,13 +157,13 @@ Avoid combining providers that override `deploy:update_code` (`git`, `rsync`, `a
 
 ## Picking recipes by stack
 
-See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared `build` options.
+See [Build configuration](https://catapultjs.com/guide/build) for the shared `build` options.
 
 Inspect the project (`package.json`, lock file, config files) before choosing:
 
-- **Next.js**: `nextjs` for standalone server builds on the server (pair with `git` or `rsync`); `nextjs_local` for a standalone server built locally and uploaded with dependencies included; `nextjs_static` for static export built locally and uploaded from `./out/.` using the core upload unless `rsync` is imported.
-- **Nuxt**: `nuxt` for server builds on the server (pair with `git` or `rsync`); `nuxt_static` for local static generation uploaded from `./.output/public/.` using the core upload unless `rsync` is imported.
-- **Astro**: `astro` for standalone server builds on the server (pair with `git` or `rsync`); `astro_static` for static sites built locally and uploaded from `./dist/.` using the core upload unless `rsync` is imported.
+- **Next.js**: Use `nextjs` for standalone server builds, or set `build: { location: 'local', static: true }` and Next.js `output: 'export'` to publish `out/`.
+- **Nuxt**: Use `nuxt` for a remote server build, or set `build: { location: 'local', static: true }` to run `nuxt generate` and publish `.output/public/`.
+- **Astro**: Use `astro` for a remote standalone server build, or set `build: { location: 'local', static: true }` with static Astro output to publish `dist/`.
 - **TanStack Start**: `tanstack` for server builds on the server (pair with `git` or `rsync`); configure Vite with Nitro `node-server`.
 - **NestJS**: `nestjs` wires standard install/build on the server (pair with `git` or `rsync`).
 - **AdonisJS**: Use `adonisjs` with the default `build.location: 'remote'` for a server build. Pair it with `git` or `rsync` when you need either transfer method. For `local` or `container` builds, the recipe uploads the artifact with its production dependencies.

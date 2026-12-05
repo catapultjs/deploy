@@ -21,7 +21,7 @@
 
 ## Migrate the deployment config
 
-See [Build configuration](https://catapultjs.com/guide/container-builds) for the shared `build` options.
+See [Build configuration](https://catapultjs.com/guide/build) for the shared `build` options.
 
 Apply the notes for the versions actually crossed and the recipes in use.
 

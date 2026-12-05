@@ -4,6 +4,28 @@ description: Catapult changelog — release history and notable changes.
 
 # Changelog
 
+## 0.19.0
+
+### New features
+
+- Added `build.static` to [Laravel Go](/guide/recipes/laravel_go) and [Laravel Rust](/guide/recipes/laravel_rust) for local, remote and container builds. Go disables cgo, Rust selects a musl target, and Catapult verifies the executable before publication.
+- Added `build.binary` to both Laravel recipes to name the deployed executable and run migrations with it. Go defaults to `app`. Rust defaults to the selected Cargo binary.
+- Added local GNU cross-compilation for Laravel Rust on Linux x64 and ARM64. Configure the Rust target, linker and C toolchain on the build machine.
+- Added [local static site exports](/guide/build#static-site-exports) to the main Astro, Next.js and Nuxt recipes with `build: { location: 'local', static: true }`.
+
+### Upgrade notes
+
+- `astro_static`, `nextjs_static` and `nuxt_static` are deprecated and remain available. Switch to the corresponding main recipe and enable local static export. Next.js still requires `output: 'export'` in its framework configuration.
+- If you set `build.binary`, point your process manager at the new executable name in the release. For Rust, `laravel_rust_bin` continues to select which Cargo binary to deploy.
+
+### Fixes and documentation
+
+- Laravel remote builds honor `hosts[].bin` for Go, Cargo and the package manager used to build frontend assets.
+- Laravel local and container builds upload frontend directories when present. API-only projects can remove `laravel:assets` and deploy without `public/` or views.
+- Consolidated the options in the [Build configuration guide](/guide/build) and added Laravel configurations for all three build locations. Updated the bundled CatapultJS skill.
+
+> Unreleased
+
 ## 0.18.0
 
 ### New features
@@ -11,7 +33,7 @@ description: Catapult changelog — release history and notable changes.
 - Added experimental [Compose](/guide/recipes/compose), [Container](/guide/recipes/container) and [Quadlet](/guide/recipes/quadlet) recipes with readiness checks and release-specific rollback. Images can be streamed over SSH, transferred through a registry or built on the server.
 - Added [blue-green deployments behind Caddy](/guide/recipes/container#zero-downtime-with-caddy) for the `container` recipe.
 - Added experimental [Laravel Go](/guide/recipes/laravel_go) and [Laravel Rust](/guide/recipes/laravel_rust) recipes that deploy compiled binaries and run migrations before publication.
-- Added remote, local and [container builds](/guide/container-builds) to Next.js and AdonisJS, with server Node.js version checks. Next.js, AdonisJS and both Laravel recipes can run custom TypeScript or JSON tasks inside the build container.
+- Added remote, local and [container builds](/guide/build) to Next.js and AdonisJS, with server Node.js version checks. Next.js, AdonisJS and both Laravel recipes can run custom TypeScript or JSON tasks inside the build container.
 
 ### Upgrade notes
 

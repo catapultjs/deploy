@@ -96,12 +96,12 @@ npx cata deploy
 ## Recipes
 
 - **Node.js servers.** `adonisjs` and `nextjs` support remote, local, and local container builds. `astro`, `nestjs`, `nuxt`, and `tanstack` cover other server frameworks. Use `pm2` or `systemd` to manage processes.
-- **Static sites.** `astro_static`, `nextjs_static`, `nuxt_static`, and `vitepress` build locally and deploy the generated output.
+- **Static sites.** Use `astro`, `nextjs`, or `nuxt` with [local static exports](https://catapultjs.com/guide/build#static-site-exports). The `vitepress` recipe builds locally and deploys the generated site.
 - **Container workloads (experimental).** `compose` deploys a Compose stack, `container` runs services from one image with Docker or Podman, and `quadlet` runs Podman containers through systemd. Images can be streamed over SSH, transferred through a registry, or built on the server.
 - **Compiled binaries (experimental).** `laravel_go` and `laravel_rust` support remote, local, and local container builds and run migrations before publication.
 - **Infrastructure.** `git` and `rsync` provide alternative file transfers. `caddy`, `directus`, and `redis` add service-specific tasks.
 
-See the [recipe catalog](https://catapultjs.com/guide/recipes/) for runtime requirements and the [build configuration guide](https://catapultjs.com/guide/container-builds) for build locations and shared options. For upgrades, see the [changelog](https://catapultjs.com/changelog#_0-18-0). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
+See the [recipe catalog](https://catapultjs.com/guide/recipes/) for runtime requirements and the [build configuration guide](https://catapultjs.com/guide/build) for build locations and shared options. For upgrades, see the [changelog](https://catapultjs.com/changelog#_0-18-0). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
 
 ## Requirements
 
