@@ -1,6 +1,5 @@
 import { defineConfig, set } from '@catapultjs/deploy'
 import '@catapultjs/deploy/recipes/nuxt'
-import '@catapultjs/deploy/recipes/rsync'
 
 set('build', { location: 'local', static: true })
 

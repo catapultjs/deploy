@@ -37,7 +37,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Deploy a static export with Catapult
 
-From the Catapult repository root, run `npm run build` once. In `examples/nextjs`, run `npm install` and adapt the SSH host and deploy path in `deploy.static.ts`.
+From the Catapult repository root, run `npm run build` once. In `examples/nextjs`, run `npm install --no-save ../..` and adapt the SSH host and deploy path in `deploy.static.ts`.
 
 ```bash
 npx cata deploy:setup --config deploy.static.ts

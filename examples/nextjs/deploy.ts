@@ -1,4 +1,4 @@
-import { defineConfig, set, task, upload } from '@catapultjs/deploy'
+import { defineConfig, set } from '@catapultjs/deploy'
 // import '@catapultjs/deploy/recipes/git'
 import '@catapultjs/deploy/recipes/rsync'
 import '@catapultjs/deploy/recipes/nextjs'
@@ -20,11 +20,6 @@ set('rsync_excludes', [
   'build',
   'recipes',
 ])
-
-// For local development
-task('up', () => {
-  upload('../../catapultjs-deploy-0.10.0.tgz', './')
-})
 
 export default defineConfig({
   keepReleases: 2,

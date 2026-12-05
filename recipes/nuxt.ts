@@ -26,12 +26,14 @@ declare module '../src/types.ts' {
 }
 
 set('shared_files', ['.env'])
+const staticBuild = () => staticSiteBuild(true)
+
 set('nuxt_path', get('source_path', ''))
 
 desc('Builds Nuxt on the server or generates a static site locally')
 task('deploy:build', async (ctx: TaskContext) => {
   const nuxtPath = get<string>('nuxt_path')
-  if (staticSiteBuild()) {
+  if (staticBuild()) {
     return buildStaticSite(ctx, 'nuxt generate', nuxtPath, '.output/public')
   }
   cd(`{{release_path}}/${nuxtPath}`)
@@ -47,6 +49,6 @@ task('nuxt:generate', () => {
 
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
-alternateBefore('deploy:lock', 'deploy:build', staticSiteBuild)
-omitByDefault('deploy:install', staticSiteBuild)
-omitByDefault('deploy:shared', staticSiteBuild)
+alternateBefore('deploy:lock', 'deploy:build', staticBuild)
+omitByDefault('deploy:install', staticBuild)
+omitByDefault('deploy:shared', staticBuild)

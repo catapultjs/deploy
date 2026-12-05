@@ -76,13 +76,13 @@ export async function elfIsStatic(header: Buffer, read: ElfReader): Promise<bool
   if (header.length < headerSize || (header[4] !== 1 && !is64Bit) || header[5] !== 1) return false
 
   const type = header.readUInt16LE(16)
-  const offset = is64Bit ? header.readBigUInt64LE(32) : BigInt(header.readUInt32LE(28))
+  const programOffset = is64Bit ? header.readBigUInt64LE(32) : BigInt(header.readUInt32LE(28))
   const entrySize = header.readUInt16LE(is64Bit ? 54 : 42)
   const count = header.readUInt16LE(is64Bit ? 56 : 44)
   if (
     (type !== 2 && type !== 3) ||
-    offset < BigInt(headerSize) ||
-    offset > BigInt(Number.MAX_SAFE_INTEGER) ||
+    programOffset < BigInt(headerSize) ||
+    programOffset > BigInt(Number.MAX_SAFE_INTEGER) ||
     entrySize !== (is64Bit ? 56 : 32) ||
     count === 0 ||
     count === 0xffff
@@ -90,13 +90,49 @@ export async function elfIsStatic(header: Buffer, read: ElfReader): Promise<bool
     return false
   }
 
-  const entries = await read(Number(offset), entrySize * count)
+  const entries = await read(Number(programOffset), entrySize * count)
   if (entries.length !== entrySize * count) return false
-  let loadable = false
+  const address = (buffer: Buffer, offset: number) =>
+    is64Bit ? buffer.readBigUInt64LE(offset) : BigInt(buffer.readUInt32LE(offset))
+  const entry = address(header, 24)
+  if (entry === 0n) return false
+
+  let executableEntry = false
   for (let index = 0; index < entries.length; index += entrySize) {
-    const segmentType = entries.readUInt32LE(index)
+    const segment = entries.subarray(index, index + entrySize)
+    const segmentType = segment.readUInt32LE(0)
     if (segmentType === 3) return false // PT_INTERP
-    if (segmentType === 1) loadable = true // PT_LOAD
+    const fileSize = address(segment, is64Bit ? 32 : 16)
+    if (segmentType === 1) {
+      const flags = segment.readUInt32LE(is64Bit ? 4 : 24)
+      const start = address(segment, is64Bit ? 16 : 8)
+      if (flags & 1 && entry >= start && entry < start + fileSize) executableEntry = true
+    }
+    if (segmentType === 2) {
+      const offset = address(segment, is64Bit ? 8 : 4)
+      const width = is64Bit ? 16 : 8
+      if (
+        fileSize === 0n ||
+        fileSize % BigInt(width) !== 0n ||
+        offset + fileSize > BigInt(Number.MAX_SAFE_INTEGER)
+      )
+        return false
+      let terminated = false
+      for (let position = 0; position < Number(fileSize) && !terminated; position += 4096) {
+        const length = Math.min(4096, Number(fileSize) - position)
+        const dynamic = await read(Number(offset) + position, length)
+        if (dynamic.length !== length) return false
+        for (let field = 0; field < length; field += width) {
+          const tag = address(dynamic, field)
+          if (tag === 1n) return false // DT_NEEDED
+          if (tag === 0n) {
+            terminated = true
+            break
+          }
+        }
+      }
+      if (!terminated) return false
+    }
   }
-  return loadable
+  return executableEntry
 }

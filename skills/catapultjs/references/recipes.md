@@ -85,7 +85,7 @@ import '@catapultjs/deploy/recipes/rsync'
 import '@catapultjs/deploy/recipes/astro'
 ```
 
-For a static site, use `build: { location: 'local', static: true }`. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
+For a static site, use `build: { location: 'local', static: true }`. The build runs before the deployment lock and Catapult uploads the generated artifact. Remove the Git transfer recipe for static exports. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
 
 Remote build. Does not override `deploy:update_code` — pair with `git` or `rsync`.
 
@@ -344,7 +344,7 @@ Upstream hosting docs: https://tanstack.com/start/latest/docs/framework/react/gu
 import '@catapultjs/deploy/recipes/nuxt'
 ```
 
-For a static site, use `build: { location: 'local', static: true }`. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
+For a static site, use `build: { location: 'local', static: true }`. The build runs before the deployment lock and Catapult uploads the generated artifact. Remove the Git transfer recipe for static exports. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
 
 Remote build. Does not override `deploy:update_code` — pair with `git` or `rsync`.
 
@@ -417,7 +417,7 @@ import '@catapultjs/deploy/recipes/rsync'
 import '@catapultjs/deploy/recipes/nextjs'
 ```
 
-For a static site, use `build: { location: 'local', static: true }`. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
+For a static site, use `build: { location: 'local', static: true }`. The build runs before the deployment lock and Catapult uploads the generated artifact. Remove the Git transfer recipe for static exports. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports).
 
 `build.location`: `remote` (default) builds on the server and does not override `deploy:update_code` — pair with `git` or `rsync`. `local` builds the standalone server before `deploy:lock` and uploads it (traced `node_modules` from this machine: native modules such as sharp break across platforms). `container` builds in `node:<server major>-bookworm` for the server platform: native modules match; project `node_modules`/`.next` untouched. With `local`/`container`: release root = standalone output (PM2 `script: 'server.js'`), no install/build on the server, `nextjs_server_path` applies.
 

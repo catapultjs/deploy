@@ -14,7 +14,7 @@ Use this version when the remote server should install dependencies and build th
 
 This configuration uses the main Nuxt recipe with a local static build. Catapult runs `nuxt generate` and publishes `.output/public/` through rsync.
 
-From the Catapult repository root, run `npm run build` once. In `examples/nuxt`, run `npm install` and adapt the SSH host and deploy path in `deploy.static.ts`.
+From the Catapult repository root, run `npm run build` once. In `examples/nuxt`, run `npm install --no-save ../..` and adapt the SSH host and deploy path in `deploy.static.ts`.
 
 ```bash
 npx cata deploy:setup --config deploy.static.ts

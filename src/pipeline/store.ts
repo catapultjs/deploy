@@ -3,12 +3,12 @@ import type { TaskName } from '../types.ts'
 export class PipelineStore {
   #pipeline: string[] = []
   #omissions = new Map<string, () => boolean>()
-  #alternate?: { tasks: string[]; active: () => boolean }
+  #alternates: { tasks: string[]; active: () => boolean }[] = []
 
   alternateBefore(existing: TaskName, task: TaskName, active: () => boolean): void {
     const tasks = [...this.#pipeline]
     this.#placeIn(tasks, existing, task, 0)
-    this.#alternate = { tasks, active }
+    this.#alternates.unshift({ tasks, active })
   }
 
   omitByDefault(task: TaskName, when: () => boolean): void {
@@ -16,12 +16,12 @@ export class PipelineStore {
   }
 
   get(): string[] {
-    const tasks = this.#alternate?.active() ? this.#alternate.tasks : this.#pipeline
+    const tasks = this.#alternates.find(({ active }) => active())?.tasks ?? this.#pipeline
     return tasks.filter((name) => !this.#omissions.get(name)?.())
   }
 
   init(tasks: TaskName[]): void {
-    this.#alternate = undefined
+    this.#alternates = []
     this.#omissions.clear()
     this.#pipeline = []
     for (const task of tasks) {
@@ -44,7 +44,7 @@ export class PipelineStore {
 
   #place(existing: TaskName, newTask: TaskName, offset: number): void {
     this.#placeIn(this.#pipeline, existing, newTask, offset)
-    if (this.#alternate) this.#placeIn(this.#alternate.tasks, existing, newTask, offset)
+    for (const { tasks } of this.#alternates) this.#placeIn(tasks, existing, newTask, offset)
     if (existing !== newTask) this.#omissions.delete(newTask)
   }
 
@@ -65,6 +65,6 @@ export class PipelineStore {
     if (idx === -1) throw new Error(`Task "${name}" not found in pipeline`)
     this.#pipeline.splice(idx, 1)
     this.#omissions.delete(name)
-    if (this.#alternate) this.#alternate.tasks.splice(this.#alternate.tasks.indexOf(name), 1)
+    for (const { tasks } of this.#alternates) tasks.splice(tasks.indexOf(name), 1)
   }
 }

@@ -1,4 +1,4 @@
-import { defineConfig, set, task, upload, after } from '@catapultjs/deploy'
+import { defineConfig, set } from '@catapultjs/deploy'
 import '@catapultjs/deploy/recipes/nuxt'
 import '@catapultjs/deploy/recipes/rsync'
 import '@catapultjs/deploy/recipes/pm2'
@@ -16,11 +16,6 @@ set('rsync_excludes', [
   'deploy.ts',
   'deploy.static.ts',
 ])
-
-// For local development
-task('up', () => {
-  upload('../../catapultjs-deploy-0.10.0.tgz', './')
-})
 
 export default defineConfig({
   keepReleases: 2,

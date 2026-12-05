@@ -386,9 +386,12 @@ if (side.startsWith('remote') && !process.env.FAKE_NATIVE_ELF) {
   header[5] = 1
   header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
   header.writeUInt16LE(2, 16)
+  header.writeBigUInt64LE(1n, 24)
   header.writeBigUInt64LE(64n, 32)
   header.writeUInt16LE(56, 54)
   header.writeUInt16LE(1, 56)
+  header.writeUInt32LE(1, 68)
+  header.writeBigUInt64LE(BigInt(header.length), 96)
   header.writeUInt32LE(process.env.FAKE_GO_DYNAMIC ? 3 : 1, 64)
   fs.writeFileSync(out, header, { mode: 0o755 })
 }
@@ -418,9 +421,12 @@ if (side.startsWith('remote') && !process.env.FAKE_NATIVE_ELF) {
   header.writeUInt16LE(2, 16)
   const arch = target ? target.split('-')[0] : process.env.FAKE_ARCH
   header.writeUInt16LE(arch === 'aarch64' ? 0xb7 : 0x3e, 18)
+  header.writeBigUInt64LE(1n, 24)
   header.writeBigUInt64LE(64n, 32)
   header.writeUInt16LE(56, 54)
   header.writeUInt16LE(1, 56)
+  header.writeUInt32LE(1, 68)
+  header.writeBigUInt64LE(BigInt(header.length), 96)
   header.writeUInt32LE(process.env.FAKE_CARGO_DYNAMIC ? 3 : 1, 64)
   fs.writeFileSync(out, header, { mode: 0o755 })
 }

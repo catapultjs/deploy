@@ -19,12 +19,14 @@ import {
 import { q, resolveHostStringValue } from '../src/utils.ts'
 import { buildStaticSite, staticSiteBuild } from './node/static.ts'
 
+const staticBuild = () => staticSiteBuild(true)
+
 set('astro_path', get('source_path', ''))
 
 desc('Builds Astro on the server or exports a static site locally')
 task('deploy:build', async (ctx: TaskContext) => {
   const astroPath = get<string>('astro_path')
-  if (staticSiteBuild()) {
+  if (staticBuild()) {
     const mode = resolveHostStringValue(get('astro_mode', 'production'), ctx.host, 'astro_mode')
     return buildStaticSite(ctx, `astro build --mode ${q(mode)}`, astroPath, 'dist')
   }
@@ -34,6 +36,6 @@ task('deploy:build', async (ctx: TaskContext) => {
 
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
-alternateBefore('deploy:lock', 'deploy:build', staticSiteBuild)
-omitByDefault('deploy:install', staticSiteBuild)
-omitByDefault('deploy:shared', staticSiteBuild)
+alternateBefore('deploy:lock', 'deploy:build', staticBuild)
+omitByDefault('deploy:install', staticBuild)
+omitByDefault('deploy:shared', staticBuild)

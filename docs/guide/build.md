@@ -184,7 +184,7 @@ set('build', { location: 'local', static: true })
 | [Next.js](./recipes/nextjs#static-sites) | `next build` with `output: 'export'` | `out/`            |
 | [Nuxt](./recipes/nuxt#static-sites)      | `nuxt generate`                      | `.output/public/` |
 
-Catapult publishes the contents of the generated directory at the root of the release. Serve that directory with a web server. Existing `astro_static`, `nextjs_static` and `nuxt_static` configurations remain supported as deprecated recipes.
+Catapult builds the site before locking the deployment and uploads the generated directory to the root of the release. Remove the Git transfer recipe for static exports. The export uses Catapult’s artifact upload. Serve that directory with a web server. Existing `astro_static`, `nextjs_static` and `nuxt_static` configurations remain supported as deprecated recipes.
 
 ## Custom tasks in the build container
 

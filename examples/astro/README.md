@@ -2,7 +2,7 @@
 
 Use `deploy.static.js` to build the static site locally with the main Astro recipe and publish `dist/`.
 
-From the Catapult repository root, run `npm run build` once. In `examples/astro`, run `npm install` and adapt the SSH host and deploy path in `deploy.static.js`. Then run:
+From the Catapult repository root, run `npm run build` once. In `examples/astro`, run `npm install --no-save ../..` and adapt the SSH host and deploy path in `deploy.static.js`. Then run:
 
 ```bash
 npx cata deploy:setup --config deploy.static.js

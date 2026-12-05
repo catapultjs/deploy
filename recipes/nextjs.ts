@@ -276,11 +276,8 @@ task('nextjs:prepare', async (ctx: TaskContext) => {
 before('deploy:lock', 'nextjs:prepare')
 after('deploy:update_code', 'deploy:install')
 after('deploy:shared', 'deploy:build')
-alternateBefore(
-  'deploy:update_code',
-  'deploy:build',
-  () => staticSiteBuild() || nativeBuild().location === 'container'
-)
+alternateBefore('deploy:update_code', 'deploy:build', () => nativeBuild().location === 'container')
+alternateBefore('deploy:lock', 'deploy:build', staticSiteBuild)
 omitByDefault('nextjs:prepare', staticSiteBuild)
 omitByDefault('deploy:install', staticSiteBuild)
 omitByDefault('deploy:shared', staticSiteBuild)
