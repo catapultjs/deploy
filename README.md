@@ -4,18 +4,18 @@
 [![node version](https://img.shields.io/node/v/@catapultjs/deploy)](https://nodejs.org)
 [![license](https://img.shields.io/npm/l/@catapultjs/deploy)](https://github.com/catapultjs/deploy/blob/main/LICENSE)
 
-A Capistrano-style deployment tool for Node.js, versioned releases, shared directories, composable task pipeline, automatic rollback. No agent, no container, no server-side dependency, just SSH.
+A Capistrano-style deployment tool for Node.js applications, static sites, binaries, and containers. Catapult deploys over SSH with versioned releases, shared directories, a composable task pipeline, and rollback. It requires no Catapult agent on the server.
 
 Full documentation at **https://catapultjs.com/**
 
 ## Features
 
-- **SSH-based**: deploys directly over SSH; nothing to install on the server beyond a remote shell
-- **Versioned releases**: every deploy goes into `releases/<timestamp>`, activated by an atomic `current` symlink, with automatic rollback on failure
+- **SSH-based**: transfer files with tar over SSH, Git, or rsync
+- **Versioned releases**: each release lives in `releases/<release>` and is activated through the `current` symlink. Catapult can restore the previous release if deployment fails after publication
 - **Composable pipeline**: insert, remove or replace any task with a single function call, or rewrite the whole sequence
 - **Drop-in recipes**: import once, tasks register themselves and wire into the pipeline
 - **Multi-host**: deploy to one server or several, with per-host configuration
-- **Healthcheck**: verify the app responds after a deploy, with automatic rollback on failure
+- **Healthcheck**: configure an HTTP check to verify the app responds after publication
 
 ## Quick start
 
@@ -25,12 +25,11 @@ Run `init` at the root of your project. It lets you choose TypeScript, JavaScrip
 npx @catapultjs/deploy init
 ```
 
-Edit the generated config to describe your hosts and pick your recipes. With TypeScript:
+Edit the generated config to describe your hosts and pick your recipes. This TypeScript example deploys the `main` branch with the Git recipe:
 
 ```typescript
 import { defineConfig } from '@catapultjs/deploy'
 import '@catapultjs/deploy/recipes/git'
-import '@catapultjs/deploy/recipes/pm2'
 
 export default defineConfig({
   hosts: [
@@ -38,6 +37,7 @@ export default defineConfig({
       name: 'production',
       ssh: 'deploy@example.com',
       deployPath: '/home/deploy/myapp',
+      branch: 'main',
     },
   ],
 })
@@ -49,13 +49,14 @@ For a fully declarative config, choose JSON. Catapult validates it against the s
 {
   "$schema": "https://catapultjs.com/schema/deploy.schema.json",
   "version": 1,
-  "recipes": ["git", "pm2"],
+  "recipes": ["git"],
   "config": {
     "hosts": [
       {
         "name": "production",
         "ssh": "deploy@example.com",
-        "deployPath": "/home/deploy/myapp"
+        "deployPath": "/home/deploy/myapp",
+        "branch": "main"
       }
     ]
   }
@@ -64,9 +65,12 @@ For a fully declarative config, choose JSON. Catapult validates it against the s
 
 See the [JSON configuration guide](https://catapultjs.com/guide/json-configuration) for tasks, pipeline customization, supported recipes and the cases that still require TypeScript or JavaScript.
 
-Prepare the server (once per host), then deploy:
+The Git recipe uses the local repository's `origin` by default. Both machines need access to that repository. Add the build and service recipes your application needs before deploying. See the [deployment examples](https://catapultjs.com/guide/deployment-examples) for complete configurations.
+
+Validate the configuration locally, prepare the server once per host, then deploy:
 
 ```bash
+npx cata config:validate
 npx cata deploy:setup
 npx cata deploy
 ```
@@ -76,6 +80,7 @@ npx cata deploy
 ```
 /home/deploy/myapp/
   current/          → symlink to releases/<release>
+  previous          → symlink to the release replaced by the last publication
   releases/
     2024-01-15T.../ ← active release
     2024-01-14T.../
@@ -90,23 +95,20 @@ npx cata deploy
 
 ## Recipes
 
-| Recipe           | Description                                                                |
-| ---------------- | -------------------------------------------------------------------------- |
-| `git`            | Clones the repository into each release, keeps a bare mirror on the server |
-| `rsync`          | Pushes a local directory into the release with rsync                       |
-| `pm2`            | Start, reload and manage PM2 processes                                     |
-| `adonisjs`       | Install, build and migration tasks for AdonisJS apps                       |
-| `adonisjs_local` | Deprecated. Use `adonisjs` with `build.location: 'local'`                  |
-| `astro`          | Builds locally with `astro build`, uploads the output                      |
-| `nuxt`           | Build tasks for Nuxt apps                                                  |
-| `vitepress`      | Builds locally with `vitepress build`, uploads the static files            |
-| `directus`       | Directus database migration and schema snapshot tasks                      |
-| `redis`          | Flush one, many or all Redis databases                                     |
+- **Node.js servers.** `adonisjs` and `nextjs` support remote, local, and local container builds. `astro`, `nestjs`, `nuxt`, and `tanstack` cover other server frameworks. Use `pm2` or `systemd` to manage processes.
+- **Static sites.** `astro_static`, `nextjs_static`, `nuxt_static`, and `vitepress` build locally and deploy the generated output.
+- **Container workloads (experimental).** `compose` deploys a Compose stack, `container` runs services from one image with Docker or Podman, and `quadlet` runs Podman containers through systemd. Images can be streamed over SSH, transferred through a registry, or built on the server.
+- **Compiled binaries (experimental).** `laravel_go` and `laravel_rust` deploy compiled applications and run migrations before publication.
+- **Infrastructure.** `git` and `rsync` provide alternative file transfers. `caddy`, `directus`, and `redis` add service-specific tasks.
+
+See the [recipe catalog](https://catapultjs.com/guide/recipes/) and the [container build guide](https://catapultjs.com/guide/container-builds) for build and runtime requirements. For upgrades, see the [changelog](https://catapultjs.com/changelog#_0-18-0). The `adonisjs_local` and `nextjs_local` recipes are deprecated. Use the main recipes with `build.location: 'local'`.
 
 ## Requirements
 
-- Node.js >= 24 on the machine running Catapult
-- SSH key-based access to the target servers
+- Node.js 24 or newer and OpenSSH tools (`ssh` and `scp`) on the machine running Catapult
+- SSH access to a remote Bash shell with write access to the deployment path
+- `tar` with gzip support on both machines for directory uploads
+- Git, rsync, the application runtime, and service tools as required by the selected recipes
 
 ## Agent skill
 
