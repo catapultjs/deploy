@@ -90,6 +90,7 @@
     "@adonisjs/tsconfig": "^2.0.0",
     "@japa/assert": "^4.2.0",
     "@japa/runner": "^5.4.0",
+    "@sentry/vue": "^11.23.0",
     "@tanstack/eslint-plugin-oracles": "^0.0.1",
     "@tanstack/oracles": "^0.0.1",
     "@types/node": "^26.6.11",

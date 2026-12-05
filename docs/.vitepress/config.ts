@@ -1,17 +1,20 @@
-import { defineConfig, type HeadConfig } from 'vitepress'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv, type HeadConfig, type UserConfigFn } from 'vitepress'
 import { buildAgentMarkdown } from './agent_markdown.js'
 
 const siteUrl = 'https://catapultjs.com'
+const docsRoot = fileURLToPath(new URL('../', import.meta.url))
 const siteDescription =
   'Deploy your applications over SSH with a composable task pipeline, auto-rollback, and multi-server support. No agents, no server dependencies, containers optional.'
 
 // https://vitepress.dev/reference/site-config
-export default defineConfig({
+const config = defineConfig({
   title: 'Catapult',
   titleTemplate: ':title | Catapult',
   description: siteDescription,
   lang: 'en-US',
   cleanUrls: true,
+  vite: { envDir: docsRoot },
   sitemap: {
     hostname: siteUrl,
   },
@@ -200,3 +203,29 @@ export default defineConfig({
     socialLinks: [{ icon: 'github', link: 'https://github.com/catapultjs/deploy' }],
   },
 })
+
+const configure: UserConfigFn = ({ mode }) => {
+  const { VITE_RUSTRAK_PROJECT, VITE_RUSTRAK_KEY } = loadEnv(mode, docsRoot)
+
+  if (!VITE_RUSTRAK_PROJECT || !VITE_RUSTRAK_KEY) {
+    return config
+  }
+
+  return {
+    ...config,
+    head: [
+      ...(config.head ?? []),
+      [
+        'script',
+        {
+          'defer': '',
+          'src': 'https://rustrak.jrmc.app/public/web-traffic/script.js',
+          'data-project': VITE_RUSTRAK_PROJECT,
+          'data-key': VITE_RUSTRAK_KEY,
+        },
+      ],
+    ],
+  }
+}
+
+export default configure

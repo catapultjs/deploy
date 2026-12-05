@@ -1,6 +1,7 @@
 // https://vitepress.dev/guide/custom-theme
 import { h } from 'vue'
-import type { Theme } from 'vitepress'
+import * as Sentry from '@sentry/vue'
+import { inBrowser, type Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import './style.css'
 import BlogIndex from './components/BlogIndex.vue'
@@ -21,5 +22,17 @@ export default {
     app.component('BlogIndex', BlogIndex)
     app.component('FaqPage', FaqPage)
     app.component('HomePage', HomePage)
+
+    const dsn = import.meta.env.VITE_SENTRY_DSN
+
+    if (inBrowser && import.meta.env.PROD && dsn) {
+      Sentry.init({
+        app,
+        dsn,
+        integrations: [Sentry.browserTracingIntegration()],
+        tracesSampleRate: 1.0,
+        tracePropagationTargets: [],
+      })
+    }
   },
 } satisfies Theme

@@ -1,2 +1,5 @@
 .vitepress/dist
 .vitepress/cache
+.env
+.env.local
+.env.*.local
