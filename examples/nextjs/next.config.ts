@@ -1,9 +1,10 @@
 import type { NextConfig } from 'next'
 
+const staticExport = process.env.NEXT_STATIC_EXPORT === '1'
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  output: 'standalone',
-  // output: 'export',
+  output: staticExport ? 'export' : 'standalone',
+  ...(staticExport ? { images: { unoptimized: true } } : {}),
 }
 
 export default nextConfig

@@ -12,8 +12,13 @@ Use this version when the remote server should install dependencies and build th
 
 ### `deploy.static.ts`
 
-This file is for a static deployment. It runs `nuxt generate` locally before deployment, then uploads the generated `dist/` directory with `rsync`.
+This configuration uses the main Nuxt recipe with a local static build. Catapult runs `nuxt generate` and publishes `.output/public/` through rsync.
 
-This version does not deploy the full application source code. It only sends the generated static files to the server.
+From the Catapult repository root, run `npm run build` once. In `examples/nuxt`, run `npm install` and adapt the SSH host and deploy path in `deploy.static.ts`.
 
-Use this version when you want to generate the site locally and publish the static output.
+```bash
+npx cata deploy:setup --config deploy.static.ts
+npx cata deploy --config deploy.static.ts
+```
+
+Set your web server's document root to the deployment's `current/` directory. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports) for the shared options.

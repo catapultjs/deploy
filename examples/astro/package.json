@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@astrojs/node": "^10.1.4",
-    "@catapultjs/deploy": "file:../../catapultjs-deploy-0.10.0.tgz",
+    "@catapultjs/deploy": "file:../..",
     "astro": "^6.3.1"
   }
 }

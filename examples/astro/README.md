@@ -1,18 +1,12 @@
 # Astro example
 
-This example shows how to deploy an Astro site with Catapult.
+Use `deploy.static.js` to build the static site locally with the main Astro recipe and publish `dist/`.
 
-## Deploy files
+From the Catapult repository root, run `npm run build` once. In `examples/astro`, run `npm install` and adapt the SSH host and deploy path in `deploy.static.js`. Then run:
 
-### `deploy.js`
+```bash
+npx cata deploy:setup --config deploy.static.js
+npx cata deploy --config deploy.static.js
+```
 
-This file uses the `astro` recipe. It builds the Astro project locally with `astro build`, then uploads the generated `dist/` directory to the server.
-
-By default, the upload uses SCP because `recipes/astro` overrides `deploy:update_code` itself.
-
-The commented lines show two common adjustments:
-
-- import `@catapultjs/deploy/recipes/rsync` if you want to keep the local Astro build but replace SCP with rsync
-- set `source_path` if you want to upload a directory other than the default `./dist/.`
-
-Use this example when you want the server to receive built static files instead of the project source code.
+Set your web server's document root to the deployment's `current/` directory. See [Static site exports](https://catapultjs.com/guide/build#static-site-exports) for the shared options.
