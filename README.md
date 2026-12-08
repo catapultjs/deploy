@@ -1,12 +1,24 @@
-# Catapult
+<p align="center">
+  <a href="https://catapultjs.com">
+    <img src="https://catapultjs.com/icon-512.png" alt="Catapult logo" width="96" height="96">
+  </a>
+</p>
 
-[![npm version](https://img.shields.io/npm/v/@catapultjs/deploy)](https://www.npmjs.com/package/@catapultjs/deploy)
-[![node version](https://img.shields.io/node/v/@catapultjs/deploy)](https://nodejs.org)
-[![license](https://img.shields.io/npm/l/@catapultjs/deploy)](https://github.com/catapultjs/deploy/blob/main/LICENSE)
+<h1 align="center">Catapult</h1>
 
-A Capistrano-style deployment tool for Node.js applications, static sites, binaries, and containers. Catapult deploys over SSH with versioned releases, shared directories, a composable task pipeline, and rollback. It requires no Catapult agent on the server.
+<p align="center">
+  A Capistrano-style deployment tool for Node.js applications, static sites, binaries, and containers. Catapult deploys over SSH with versioned releases, shared directories, a composable task pipeline, and rollback. It requires no Catapult agent on the server.
+</p>
 
-Full documentation at **https://catapultjs.com/**
+<p align="center">
+  <a href="https://www.npmjs.com/package/@catapultjs/deploy"><img src="https://img.shields.io/npm/v/@catapultjs/deploy" alt="npm version"></a>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/@catapultjs/deploy" alt="node version"></a>
+  <a href="https://github.com/catapultjs/deploy/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/@catapultjs/deploy" alt="license"></a>
+</p>
+
+<p align="center">
+  <a href="https://catapultjs.com/">Full documentation</a>
+</p>
 
 ## Features
 
