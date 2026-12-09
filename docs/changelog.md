@@ -4,6 +4,13 @@ description: Catapult changelog — release history and notable changes.
 
 # Changelog
 
+## 0.19.1
+
+- Fixed [`compose:status`](/guide/recipes/compose) with Podman Compose providers that reject `ps -a`. The task now queries Docker or Podman directly and shows running and stopped containers for the configured `container_project`.
+- Added the [AdonisJS with Ace guide](/guide/adonisjs) and an [introductory article](/blog/deploy-adonisjs-with-ace) for deploying AdonisJS 7 with `@catapultjs/adonisjs`. Updated the bundled CatapultJS skill to document the Compose status behavior.
+
+> Released at 2026-12-10
+
 ## 0.19.0
 
 ### New features
