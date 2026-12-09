@@ -15,15 +15,15 @@ From your project directory, with Node.js 24 or later, run:
 node ace add @catapultjs/adonisjs --dev
 ```
 
-The setup generates `config/deploy.ts` and registers the deployment commands in Ace. Set your SSH host and deployment path in that config, then choose how to ship the app. Use `rsync` or `git` to build on the server, `upload` to send a release built in a local container by default, or `compose` to deploy your container stack.
+The setup generates `config/deploy.ts` and the command loader in `start/deploy.ts`, then registers the loader in `adonisrc.ts`. Set your SSH host and deployment path in `config/deploy.ts`, then choose how to ship the app. Use `rsync` or `git` to build on the server, `upload` to send a release built in a local container by default, or `compose` to deploy your container stack.
 
 Once your host is initialized and its production environment is configured, deploy and check the active release:
 
 ```bash
-node ace deploy:run --host production
-node ace deploy:status --host production
+node ace deploy --host production
+node ace status --host production
 ```
 
-If you need to return to the previous application release, run `node ace deploy:rollback --host production`. Database migrations are managed separately.
+If you need to return to the previous application release, run `node ace rollback --host production`. Database migrations are managed separately.
 
 The [AdonisJS with Ace guide](/guide/adonisjs) walks through the host configuration and first deployment.
