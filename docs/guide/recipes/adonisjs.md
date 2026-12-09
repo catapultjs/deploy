@@ -12,6 +12,8 @@ import '@catapultjs/deploy/recipes/adonisjs'
 
 This recipe deploys an AdonisJS application. By default it runs the install, build, and migration steps on the server: it does not override `deploy:update_code`, so combine it with a transfer recipe such as `git` or `rsync`. It can also build locally or in a local container, then upload the build output: see [Build location](#build-location).
 
+For AdonisJS 7, you can also [deploy directly from Ace with `@catapultjs/adonisjs`](../adonisjs).
+
 See the [example AdonisJS project](https://github.com/catapultjs/deploy/tree/main/examples/adonisjs) for a complete setup, or go directly to [deploy.ts](https://github.com/catapultjs/deploy/blob/main/examples/adonisjs/deploy.ts).
 
 **Tasks**

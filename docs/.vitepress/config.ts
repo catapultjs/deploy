@@ -205,6 +205,7 @@ const config = defineConfig({
             { text: 'Agent skill', link: '/guide/agent-skills' },
             { text: 'Deployment Examples', link: '/guide/deployment-examples' },
             { text: 'Laravel Go and Rust in containers', link: '/guide/laravel-containers' },
+            { text: 'AdonisJS with Ace', link: '/guide/adonisjs' },
             { text: 'Changelog', link: '/changelog' },
           ],
         },
