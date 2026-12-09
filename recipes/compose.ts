@@ -449,15 +449,19 @@ async function up(target: Stack, logger: CatapultLogger, verbose: number) {
 // Hooks
 // ---------------------------------------------------------------------------
 
+async function projectContainers(host: Host, logger: CatapultLogger) {
+  const facts = await hostFacts(host, logger)
+  return listContainers(host, facts, [[`${PROJECT_LABEL}=${project()}`]])
+}
+
 onSetup(async (_ctx, host, logger) => {
   logger.step(host.name, await checkCompose(host, logger))
 })
 
 onStatus(async (_ctx, host, logger) => {
   try {
-    const facts = await hostFacts(host, logger)
     const data: Record<string, string> = {}
-    const list = await listContainers(host, facts, [[`${PROJECT_LABEL}=${project()}`]])
+    const list = await projectContainers(host, logger)
     for (const container of list) {
       data[`compose:${container.name}`] = container.status || container.state
     }
@@ -617,9 +621,14 @@ task('compose:logs', async ({ host, logger, release, paths }: TaskContext) => {
 })
 
 desc('Displays the containers of the stack')
-task('compose:status', async ({ host, logger, release, paths }: TaskContext) => {
-  const output = await composeOutput(await stack(host, logger, release, paths.release), 'ps -a')
-  logger.log(output.trim())
+task('compose:status', async ({ host, logger }: TaskContext) => {
+  const containers = await projectContainers(host, logger)
+  logger.log(
+    [
+      'NAME\tSTATUS',
+      ...containers.map(({ name, status, state }) => `${name}\t${status || state}`),
+    ].join('\n')
+  )
 })
 
 initPipeline([

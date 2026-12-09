@@ -113,7 +113,7 @@ The configuration is validated on the server before the image is built, so a Com
 | `compose:restart`  | manual   | Restarts the containers and waits until they are ready           |
 | `compose:down`     | manual   | Removes containers and networks; volumes are kept                |
 | `compose:logs`     | manual   | Shows recent logs                                                |
-| `compose:status`   | manual   | Shows `compose ps`                                               |
+| `compose:status`   | manual   | Lists running and stopped project containers via Docker or Podman |
 
 Manual tasks run against the current release: `npx cata task compose:logs`. For an interactive shell, use `npx cata ssh`, then `cd current` and run `docker compose exec` or `podman compose exec`.
 

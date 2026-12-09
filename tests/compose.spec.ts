@@ -322,6 +322,49 @@ test.group('compose — failures', () => {
 })
 
 test.group('compose — provider and rollback', () => {
+  for (const engine of ['docker', 'podman']) {
+    test(`lists running and stopped project containers with ${engine}`, async ({ assert }) => {
+      const projectLabel = { 'com.docker.compose.project': 'adonisjs-app' }
+      await scenario(
+        {
+          recipe: 'compose',
+          tasks: ['compose:status'],
+          store: { container_project: 'adonisjs-app', compose_files: ['compose.yml'] },
+          setup: async (env) => {
+            await mkdir(env.releasePath('web', R1), { recursive: true })
+          },
+          remotes: [
+            {
+              name: 'web',
+              engines: [engine],
+              containers: {
+                'app-web-1': {
+                  service: 'web',
+                  labels: { ...projectLabel, 'com.docker.compose.service': 'web' },
+                },
+                'app-worker-1': {
+                  service: 'worker',
+                  labels: { ...projectLabel, 'com.docker.compose.service': 'worker' },
+                },
+                'other-web-1': { service: 'web' },
+              },
+            },
+          ],
+          statuses: { web: 'running|Up 1 minute', worker: 'exited|Exited (0) 1 minute ago' },
+          env: { OCI_FAIL: 'remote-deploy@web:compose-ps' },
+        },
+        (run) => {
+          assert.equal(run.exitCode, 0, run.stderr)
+          assert.include(run.stdout, 'app-web-1\tUp 1 minute')
+          assert.include(run.stdout, 'app-worker-1\tExited (0) 1 minute ago')
+          assert.notInclude(run.stdout, 'other-web-1')
+          assert.isEmpty(composeCalls(run, 'web'))
+          assert.include(calls(run, 'remote-deploy@web', 'ps')[0].args, '-a')
+        }
+      )
+    }).timeout(60_000)
+  }
+
   test('requires the Podman socket for the docker-compose provider', async ({ assert }) => {
     const check = { recipe: 'compose', tasks: ['oci:check', 'compose:check'] }
     await scenario({ ...check, env: { FAKE_SOCKET: 'inactive' } }, (run) => {
