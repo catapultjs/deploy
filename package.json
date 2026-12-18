@@ -36,7 +36,8 @@
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "test": "node bin/test.ts",
-    "test:oracles": "oracle-gaps --package . --source src/pipeline/store.ts,src/deployer.ts,recipes/laravel_native/index.ts --seed 20261204"
+    "test:oracles": "oracle-gaps --package . --source src/pipeline/store.ts,src/deployer.ts,recipes/laravel_native/index.ts --seed 20261204",
+    "release": "release-it"
   },
   "author": "Jeremy Chaufourier jeremy@chaufourier.fr",
   "homepage": "https://catapultjs.com",
@@ -90,6 +91,7 @@
     "@adonisjs/tsconfig": "^2.0.0",
     "@japa/assert": "^4.2.0",
     "@japa/runner": "^5.4.0",
+    "@release-it/conventional-changelog": "^12.0.2",
     "@sentry/vue": "^11.23.0",
     "@tanstack/eslint-plugin-oracles": "^0.0.1",
     "@tanstack/oracles": "^0.0.1",
@@ -98,6 +100,7 @@
     "eslint": "^10.16.0",
     "fast-check": "^4.11.0",
     "prettier": "^3.10.2",
+    "release-it": "^21.2.0",
     "typescript": "^6.0.3",
     "vitepress": "^2.0.0-alpha.21",
     "vitest": "^4.1.12"
@@ -114,12 +117,38 @@
   "prettier": "@adonisjs/prettier-config",
   "publishConfig": {
     "access": "public",
-    "tag": "latest"
+    "tag": "latest",
+    "provenance": true
   },
   "engines": {
     "node": ">=24.0.0"
   },
   "volta": {
     "node": "24.13.0"
+  },
+  "release-it": {
+    "git": {
+      "requireCleanWorkingDir": true,
+      "requireUpstream": true,
+      "commitMessage": "chore(release): ${version}",
+      "tagAnnotation": "v${version}",
+      "push": true,
+      "tagName": "v${version}"
+    },
+    "github": {
+      "release": true
+    },
+    "npm": {
+      "publish": true,
+      "stage": true,
+      "skipChecks": true
+    },
+    "plugins": {
+      "@release-it/conventional-changelog": {
+        "preset": {
+          "name": "angular"
+        }
+      }
+    }
   }
 }
